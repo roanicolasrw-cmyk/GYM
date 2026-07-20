@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>INFINIT GYM · Reserva de turnos</title>
+<style>
+:root {
+  --bg: #0d0d0d;
+  --card-bg: #1a1a1a;
+  --accent: #00f2ff;
+  --accent-purple: #9d00ff;
+  --text: #ffffff;
+  --text-dim: #a0a0a0;
+  --danger: #ff4d4d;
+  --warning: #ffb84d;
+  --success: #4dff88;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background-color: var(--bg);
+  color: var(--text);
+  line-height: 1.6;
+  padding: 20px;
+  min-height: 100vh;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 30px;
+  border-bottom: 1px solid #333;
+  padding-bottom: 20px;
+}
+
+.branding {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.logo-placeholder {
+  width: 50px;
+  height: 50px;
+  background: linear-gradient(135deg, var(--accent-purple), var(--accent));
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+  font-size: 24px;
+}
+
+h1 {
+  font-size: 1.5rem;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  background: linear-gradient(to right, #fff, var(--accent));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.clock {
+  font-family: 'Courier New', monospace;
+  font-size: 1.5rem;
+  color: var(--accent);
+  background: #000;
+  padding: 5px 15px;
+  border-radius: 8px;
+  border: 1px solid #333;
+}
+
+.date-nav {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 15px;
+  margin-bottom: 20px;
+  scrollbar-width: thin;
+}
+
+.date-item {
+  min-width: 80px;
+  background: var(--card-bg);
+  border: 1px solid #333;
+  border-radius: 12px;
+  padding: 10px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.date-item.active {
+  background: var(--accent);
+  color: #000;
+  border-color: var(--accent);
+}
+
+.slots-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 20px;
+}
+
+.slot-card {
+  background: var(--card-bg);
+  border-radius: 20px;
+  padding: 20px;
+  border: 1px solid #333;
+  transition: transform 0.2s;
+  position: relative;
+  overflow: hidden;
+}
+
+.slot-card:hover {
+  transform: translateY(-5px);
+  border-color: #555;
+}
+
+.slot-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 15px;
+}
+
+.time {
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+
+.status-badge {
+  font-size: 0.7rem;
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-weight: bold;
+  text-transform: uppercase;
+}
+
+.status-open { background: rgba(0, 242, 255, 0.1); color: var(--accent); }
+.status-deadline { background: rgba(255, 184, 77, 0.1); color: var(--warning); }
+.status-full { background: rgba(255, 77, 77, 0.1); color: var(--danger); }
+.status-done { background: rgba(160, 160, 160, 0.1); color: var(--text-dim); }
+
+.scoreboard {
+  background: #000;
+  border-radius: 12px;
+  padding: 10px;
+  text-align: center;
+  margin: 15px 0;
+  border: 1px solid #333;
+}
+
+.count {
+  font-family: 'Courier New', monospace;
+  font-size: 1.8rem;
+  font-weight: 900;
+  color: var(--accent);
+}
+
+.member-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 15px;
+  min-height: 30px;
+}
+
+.member-chip {
+  background: rgba(255,255,255,0.05);
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.remove-btn {
+  cursor: pointer;
+  color: var(--text-dim);
+  font-weight: bold;
+}
+
+.remove-btn:hover { color: var(--danger); }
+
+.booking-form {
+  display: flex;
+  gap: 10px;
+}
+
+input {
+  flex: 1;
+  background: #000;
+  border: 1px solid #444;
+  color: #fff;
+  padding: 8px 12px;
+  border-radius: 8px;
+  outline: none;
+}
+
+input:focus { border-color: var(--accent); }
+
+button {
+  background: var(--accent);
+  color: #000;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button:disabled {
+  background: #333;
+  color: #666;
+  cursor: not-allowed;
+}
+
+.watermark {
+  position: fixed;
+  bottom: -50px;
+  right: -50px;
+  opacity: 0.03;
+  font-size: 300px;
+  z-index: -1;
+  pointer-events: none;
+}
+</style>
+</head>
+<body>
+
+<div class="watermark">🐆</div>
+
+<header>
+  <div class="branding">
+    <div class="logo-placeholder">I</div>
+    <div>
+      <h1>Infinit Life Gym</h1>
+      <p style="color: var(--text-dim); font-size: 0.8rem;">Kiosk Dashboard</p>
+    </div>
+  </div>
+  <div class="clock" id="clock">00:00:00</div>
+</header>
+
+<div class="date-nav" id="date-nav"></div>
+
+<div class="slots-grid" id="slots-grid"></div>
+
+<script>
+const slotsData = {
+  capacity: 15,
+  schedule: {
+    1: { start: 14, end: 21 }, // Mon
+    2: { start: 16, end: 21 }, // Tue
+    3: { start: 14, end: 21 }, // Wed
+    4: { start: 16, end: 21 }, // Thu
+    5: { start: 14, end: 21 }  // Fri
+  }
+};
+
+let selectedDate = new Date();
+let bookings = JSON.parse(localStorage.getItem('gymBookings') || '{}');
+
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent = now.toLocaleTimeString();
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+function generateDateNav() {
+  const container = document.getElementById('date-nav');
+  container.innerHTML = '';
+
+  for(let i = 0; i < 14; i++) {
+    const d = new Date();
+    d.setDate(d.getDate() + i);
+
+    const item = document.createElement('div');
+    item.className = `date-item ${d.toDateString() === selectedDate.toDateString() ? 'active' : ''}`;
+    item.innerHTML = `
+      <div style="font-size: 0.7rem; opacity: 0.7">${d.toLocaleDateString('es', {weekday: 'short'})}</div>
+      <div style="font-size: 1.2rem; font-weight: bold">${d.getDate()}</div>
+    `;
+    item.onclick = () => {
+      selectedDate = d;
+      generateDateNav();
+      renderSlots();
+    };
+    container.appendChild(item);
+  }
+}
+
+function renderSlots() {
+  const container = document.getElementById('slots-grid');
+  container.innerHTML = '';
+
+  const day = selectedDate.getDay();
+  const sched = slotsData.schedule[day];
+
+  if(!sched) {
+    container.innerHTML = '<div style="grid-column: 1/-1; text-align: center; padding: 100px; color: var(--text-dim);">EL GIMNASIO PERMANECE CERRADO HOY</div>';
+    return;
+  }
+
+  const now = new Date();
+  const dateKey = selectedDate.toISOString().split('T')[0];
+
+  for(let h = sched.start; h < sched.end; h++) {
+    const slotKey = `${dateKey}-${h}`;
+    const slotBookings = bookings[slotKey] || [];
+    const isFull = slotBookings.length >= slotsData.capacity;
+
+    const slotTime = new Date(selectedDate);
+    slotTime.setHours(h, 0, 0);
+    const endTime = new Date(selectedDate);
+    endTime.setHours(h + 1, 0, 0);
+
+    const diff = (slotTime - now) / (1000 * 60 * 60);
+
+    let status = 'OPEN';
+    let statusClass = 'status-open';
+
+    if (now > endTime) {
+      status = 'DONE';
+      statusClass = 'status-done';
+    } else if (diff < 2) {
+      status = 'DEADLINE';
+      statusClass = 'status-deadline';
+    } else if (isFull) {
+      status = 'FULL';
+      statusClass = 'status-full';
+    }
+
+    const card = document.createElement('div');
+    card.className = 'slot-card';
+    card.innerHTML = `
+      <div class="slot-header">
+        <div class="time">${h}:00 - ${h+1}:00</div>
+        <div class="status-badge ${statusClass}">${status}</div>
+      </div>
+
+      <div class="scoreboard">
+        <div style="font-size: 0.6rem; color: var(--text-dim); margin-bottom: 2px;">REMAINING SPOTS</div>
+        <div class="count">${slotBookings.length} / ${slotsData.capacity}</div>
+      </div>
+
+      <div class="member-list" id="members-${slotKey}"></div>
+
+      ${status === 'OPEN' && !isFull ? `
+        <div class="booking-form">
+          <input type="text" placeholder="Tu nombre..." id="input-${slotKey}">
+          <button onclick="book('${slotKey}')">RESERVAR</button>
+        </div>
+      ` : ''}
+    `;
+
+    container.appendChild(card);
+    renderMembers(slotKey);
+  }
+}
+
+function renderMembers(slotKey) {
+  const container = document.getElementById(`members-${slotKey}`);
+  const list = bookings[slotKey] || [];
+  container.innerHTML = '';
+
+  list.forEach((name, index) => {
+    const chip = document.createElement('div');
+    chip.className = 'member-chip';
+    chip.innerHTML = `
+      ${name}
+      <span class="remove-btn" onclick="cancel('${slotKey}', ${index})">&times;</span>
+    `;
+    container.appendChild(chip);
+  });
+}
+
+function book(slotKey) {
+  const input = document.getElementById(`input-${slotKey}`);
+  const name = input.value.trim();
+  if(!name) return;
+
+  if(!bookings[slotKey]) bookings[slotKey] = [];
+  bookings[slotKey].push(name);
+  save();
+  renderSlots();
+}
+
+function cancel(slotKey, index) {
+  bookings[slotKey].splice(index, 1);
+  save();
+  renderSlots();
+}
+
+function save() {
+  localStorage.setItem('gymBookings', JSON.stringify(bookings));
+}
+
+generateDateNav();
+renderSlots();
+</script>
+
+</body>
+</html>
