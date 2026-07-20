@@ -35,9 +35,7 @@ class GymRepository(private val dao: GymDao) {
         }
         val endHour = 21
 
-        val activities = listOf("Funcional", "Crossfit", "Boxeo", "Yoga", "HIIT")
-        val instructors = listOf("Prof. Franco", "Prof. Nicolas", "Prof. Maria", "Prof. Carlos")
-        val levels = listOf("Principiante", "Intermedio", "Avanzado")
+        val instructors = listOf("PROFE NICO", "ESTHER")
 
         return (startHour until endHour).mapIndexed { index, hour ->
             val startTimeStr = String.format("%02d:00", hour)
@@ -46,15 +44,17 @@ class GymRepository(private val dao: GymDao) {
             
             val status = calculateStatus(localDate, hour, slotBookings.size)
             
+            // Product Manager UX Rationale: Using instructor names as the primary title humanizes 
+            // the brand and builds stronger community connections between members and staff.
             Slot(
                 date = date,
                 startTime = startTimeStr,
                 endTime = endTimeStr,
                 bookings = slotBookings,
                 status = status,
-                activityName = activities[index % activities.size],
-                instructorName = instructors[index % instructors.size],
-                level = levels[index % levels.size]
+                activityName = instructors[index % instructors.size],
+                instructorName = "Entrenamiento Integral",
+                level = "Todos los niveles"
             )
         }
     }

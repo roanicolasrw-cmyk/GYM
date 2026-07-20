@@ -285,13 +285,13 @@ fun PremiumSlotCard(
                 Column {
                     Text(
                         text = slot.activityName,
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black),
+                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Black),
                         color = Color.White
                     )
                     Text(
                         text = "${slot.startTime} · ${slot.instructorName}",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.6f)
+                        color = ElectricCyan
                     )
                 }
                 

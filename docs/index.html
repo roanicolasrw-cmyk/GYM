@@ -235,8 +235,7 @@ h1 {
 <script>
 const slotsData = {
   capacity: 15,
-  activities: ["Funcional", "Crossfit", "Boxeo", "Yoga", "HIIT"],
-  instructors: ["Prof. Franco", "Prof. Nicolas", "Prof. Maria", "Prof. Carlos"],
+  instructors: ["PROFE NICO", "ESTHER"],
   schedule: {
     1: { start: 14, end: 21 }, // Mon
     2: { start: 16, end: 21 }, // Tue
@@ -299,8 +298,9 @@ function renderSlots() {
     const occupancy = slotBookings.length;
     const perc = (occupancy / slotsData.capacity) * 100;
 
-    const activity = slotsData.activities[h % slotsData.activities.length];
-    const instructor = slotsData.instructors[h % slotsData.instructors.length];
+    // UX Rationale: Humanizing the slots with instructor names as the primary title.
+    const activity = slotsData.instructors[(h - sched.start) % slotsData.instructors.length];
+    const instructor = "Entrenamiento Integral";
 
     let color = 'var(--success)';
     if(perc > 80) color = 'var(--danger)';
