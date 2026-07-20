@@ -235,7 +235,7 @@ h1 {
 <script>
 const slotsData = {
   capacity: 15,
-  instructors: ["PROFE NICO", "ESTHER"],
+  instructors: ["PROFE NICO & ESTHER"],
   schedule: {
     1: { start: 14, end: 21 }, // Mon
     2: { start: 16, end: 21 }, // Tue
@@ -299,7 +299,7 @@ function renderSlots() {
     const perc = (occupancy / slotsData.capacity) * 100;
 
     // UX Rationale: Humanizing the slots with instructor names as the primary title.
-    const activity = slotsData.instructors[(h - sched.start) % slotsData.instructors.length];
+    const activity = slotsData.instructors[0];
     const instructor = "Entrenamiento Integral";
 
     let color = 'var(--success)';

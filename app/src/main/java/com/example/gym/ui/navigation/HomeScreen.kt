@@ -128,7 +128,7 @@ fun HomeScreen(viewModel: DashboardViewModel) {
                     }
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "Sesión con PROFE NICO",
+                        text = "Sesión con PROFE NICO & ESTHER",
                         style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Black),
                         color = Color.White
                     )
