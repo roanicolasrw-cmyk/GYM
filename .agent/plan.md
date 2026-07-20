@@ -1,32 +1,30 @@
-# Project Planr t
+# Project Plan
 
-INFINIT LIFE GYM: A slot booking app with a vibrant dark/purple/cyan M3 UI, Room persistence, and real-time slot status tracking. Featuring a panther motif.
+INFINIT LIFE GYM Premium: Complete UX/UI overhaul of the gym booking app using Material Design 3 Expressive. Focus on premium aesthetics, reduced friction, and gamification while maintaining existing Room persistence logic.
 
 ## Project Brief
 
-# Project Brief: INFINIT LIFE GYM
+# Project Brief: INFINIT LIFE GYM (Premium Redesign)
 
-A high-energy, kiosk-inspired fitness management application. **INFINIT LIFE GYM** is designed for high-visibility gym slot booking, featuring a bold dark aesthetic with sleek panther branding and professional Material 3 components.
+A high-fidelity, Material Design 3 Expressive fitness application. This redesign transforms the administrative kiosk into a premium, user-centric mobile experience inspired by Nike Training Club and Apple Fitness.
 
-## Features
+## Core Experience
+*   **Simplicity First**: Minimal clicks (max 2) for booking.
+*   **High Energy Aesthetic**: MD3 Expressive with whitespace, rounded corners (24dp), and vibrant purple/cyan accents.
+*   **Gamified Progress**: Motivation through streaks, levels, and professional-grade statistics.
 
-*   **Dynamic Slot Management:** Automatically generates hourly booking slots based on the gym's weekly schedule, tracking real-time status: *Open*, *Full*, *Deadline* (2-hour cutoff), or *Done*.
-*   **Interactive Scoreboard & Booking:** A high-contrast "scoreboard" counter showing remaining spots (e.g., 12/15) with an integrated inline form for quick name-based reservations and cancellations.
-*   **Kiosk Dashboard:** A centralized display featuring a real-time clock, date, and a member list for each slot, ensuring transparency for all gym attendees.
-*   **Smart Date Navigation:** An intuitive date picker that defaults to the current day and strictly prevents bookings for past dates to maintain schedule integrity.
+## Key Screens
+1.  **Home (The Focus)**: Personalized greeting, "Next Workout" hero card, and quick links to history/progress.
+2.  **Schedules (The Grid)**: High-info cards with activity, instructor, level, and occupancy indicators.
+3.  **Confirmation (The Win)**: Full-screen success UI with animations.
+4.  **Progress (The Motivation)**: Monthly stats, hours trained, and achievement badges.
 
-## High-Level Technical Stack
-*   **Language:** Kotlin
-*   **UI Framework:** Jetpack Compose (Material Design 3, Edge-to-Edge)
-*   **Navigation:** Jetpack Navigation 3 (State-driven architecture)
-*   **Adaptive Strategy:** Compose Material Adaptive library for responsive, multi-pane layouts.
-*   **Persistence:** Room Database for local storage of reservations and slot states.
-*   **Concurrency:** Kotlin Coroutines and Flow for reactive UI updates and clock synchronization.
-
-## Visual Identity
-*   **Theme:** Deep Dark Mode inspired by the "Panther" motif.
-*   **Color Palette:** Sleek purple and cyan/teal accents derived from the INFINIT LIFE logo for a high-energy, modern fitness vibe.
-*   **Aesthetic:** Kiosk-style layouts with prominent typography, vibrant status indicators, and energetic Material 3 motion.
+## Technical Foundation
+*   **UI Architecture**: Jetpack Compose, MVVM, State Hoisting.
+*   **Navigation**: Bottom Navigation (Inicio, Reservas, Progreso, Perfil).
+*   **Design System**: Custom reusable components (GymCard, PrimaryButton, StatusIndicator).
+*   **Persistence**: Room Database (existing logic preserved).
+*   **Animations**: Smooth transitions, ripple effects, and skeleton loaders.
 
 ## Implementation Steps
 **Total Duration:** 1m 24s
@@ -76,4 +74,23 @@ A high-energy, kiosk-inspired fitness management application. **INFINIT LIFE GYM
   - HTML prototype saved to 'docs/index.html' for GitHub Pages
   - Commands provided to the user for remote setup
 - **Duration:** 1m 24s
+
+### Task_7_PremiumRedesign: Implement the Material Design 3 Expressive design system with 24dp rounded corners and vibrant Purple/Cyan accents. Transition to a Bottom Navigation architecture and build the Home and Schedules screens with premium activity cards and occupancy indicators.
+- **Status:** IN_PROGRESS
+- **Acceptance Criteria:**
+  - MD3 Expressive theme applied with 24dp corners
+  - Bottom Navigation (Inicio, Reservas, Progreso, Perfil) implemented
+  - Home screen featuring 'Next Workout' hero card
+  - Schedules screen displaying high-info occupancy cards
+- **StartTime:** 2026-07-20 12:01:30 ART
+
+### Task_8_GamificationAndVerify: Implement the Progress screen with gamified statistics (streaks, levels, badges) and the high-fidelity Confirmation UI with animations. Perform a final Run and Verify to ensure stability, preservation of Room persistence, and alignment with the Premium brief.
+- **Status:** PENDING
+- **Acceptance Criteria:**
+  - Progress screen displays functional streaks and badges
+  - Success UI with animations implemented
+  - Room persistence preserved during UI overhaul
+  - Application stable and crash-free
+  - All existing tests pass
+  - Critic_agent confirms alignment with Premium UX requirements
 

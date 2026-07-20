@@ -35,7 +35,11 @@ class GymRepository(private val dao: GymDao) {
         }
         val endHour = 21
 
-        return (startHour until endHour).map { hour ->
+        val activities = listOf("Funcional", "Crossfit", "Boxeo", "Yoga", "HIIT")
+        val instructors = listOf("Prof. Franco", "Prof. Nicolas", "Prof. Maria", "Prof. Carlos")
+        val levels = listOf("Principiante", "Intermedio", "Avanzado")
+
+        return (startHour until endHour).mapIndexed { index, hour ->
             val startTimeStr = String.format("%02d:00", hour)
             val endTimeStr = String.format("%02d:00", hour + 1)
             val slotBookings = bookings.filter { it.startTime == startTimeStr }
@@ -47,7 +51,10 @@ class GymRepository(private val dao: GymDao) {
                 startTime = startTimeStr,
                 endTime = endTimeStr,
                 bookings = slotBookings,
-                status = status
+                status = status,
+                activityName = activities[index % activities.size],
+                instructorName = instructors[index % instructors.size],
+                level = levels[index % levels.size]
             )
         }
     }

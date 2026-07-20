@@ -17,11 +17,7 @@ class MainActivity : ComponentActivity() {
         val application = application as GymApplication
         setContent {
             GYMTheme {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    GymNavigation(application)
-                }
+                GymNavigation(application)
             }
         }
     }
