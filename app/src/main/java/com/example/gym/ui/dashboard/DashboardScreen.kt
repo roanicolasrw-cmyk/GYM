@@ -341,7 +341,8 @@ fun HeaderSection(currentTime: String) {
             Image(
                 painter = painterResource(id = R.drawable.logo),
                 contentDescription = null,
-                modifier = Modifier.size(60.dp)
+                modifier = Modifier.size(80.dp),
+                contentScale = ContentScale.Fit
             )
             Spacer(modifier = Modifier.width(12.dp))
             Column {
