@@ -128,7 +128,7 @@ fun HomeScreen(viewModel: DashboardViewModel) {
                     }
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "Funcional con Franco",
+                        text = "Sesión con PROFE NICO",
                         style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Black),
                         color = Color.White
                     )
