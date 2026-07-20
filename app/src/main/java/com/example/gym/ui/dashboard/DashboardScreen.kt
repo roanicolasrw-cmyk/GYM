@@ -45,6 +45,20 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextAlign
+import com.example.gym.ui.theme.ElectricCyan
+import com.example.gym.ui.theme.DeepPurpleBrand
+
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 fun DashboardScreen(
@@ -67,6 +81,12 @@ fun DashboardScreen(
                     .background(MaterialTheme.colorScheme.background)
                     .statusBarsPadding()
             ) {
+                // Header with Logo, Title and Clock
+                ReservaHeader(viewModel.currentTime.collectAsState().value)
+                
+                // Behavioral trigger: Animated motivational banner to reduce friction and drive action
+                MotivationalBanner()
+
                 DateSelector(
                     selectedDate = selectedDate,
                     onDateSelected = { viewModel.selectDate(it) }
@@ -96,6 +116,112 @@ fun DashboardScreen(
             )
         }
     )
+}
+
+@Composable
+fun ReservaHeader(currentTime: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(24.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+            Image(
+                painter = painterResource(id = R.drawable.logo),
+                contentDescription = null,
+                modifier = Modifier.size(80.dp),
+                contentScale = ContentScale.Fit
+            )
+            Spacer(modifier = Modifier.width(16.dp))
+            Column {
+                Text(
+                    text = "Reserva tu Lugar",
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 1.sp
+                    ),
+                    color = CyanAccent
+                )
+                Text(
+                    text = "Entrenamiento integral, para todas las edades, objetivos y necesidades de cada persona.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.8f),
+                    lineHeight = 14.sp,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+            }
+        }
+        
+        Card(
+            colors = CardDefaults.cardColors(containerColor = DeepPurpleBrand),
+            shape = MaterialTheme.shapes.medium
+        ) {
+            Text(
+                text = currentTime,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = ElectricCyan
+            )
+        }
+    }
+}
+
+@Composable
+fun MotivationalBanner() {
+    val infiniteTransition = rememberInfiniteTransition(label = "pulse")
+    val scale by infiniteTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.05f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1200),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "scale"
+    )
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            },
+        shape = MaterialTheme.shapes.large,
+        color = DeepPurpleBrand,
+        tonalElevation = 8.dp
+    ) {
+        Box(
+            modifier = Modifier
+                .background(
+                    Brush.horizontalGradient(
+                        colors = listOf(DeepPurpleBrand, ElectricCyan.copy(alpha = 0.3f))
+                    )
+                )
+                .padding(16.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Rounded.Bolt,
+                    contentDescription = null,
+                    tint = ElectricCyan,
+                    modifier = Modifier.size(32.dp)
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = "¡Vamos a Entrenar hoy, Reserva tu lugar!",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black),
+                    color = Color.White,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+    }
 }
 
 @Composable

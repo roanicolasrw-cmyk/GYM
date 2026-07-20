@@ -3,18 +3,23 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>INFINIT GYM · Reserva de turnos</title>
+<title>Reserva tu Lugar · Infinit Life Gym</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
 :root {
-  --bg: #0d0d0d;
-  --card-bg: #1a1a1a;
-  --accent: #00f2ff;
-  --accent-purple: #9d00ff;
+  --bg: #0c0c0c;
+  --card-bg: #1e1e1e;
+  --surface: #252525;
+  --accent: #00e5ff;
+  --accent-purple: #6200ee;
+  --accent-soft: #bb86fc;
   --text: #ffffff;
-  --text-dim: #a0a0a0;
-  --danger: #ff4d4d;
-  --warning: #ffb84d;
-  --success: #4dff88;
+  --text-dim: rgba(255, 255, 255, 0.5);
+  --success: #4caf50;
+  --warning: #ffc107;
+  --danger: #f44336;
+  --radius-lg: 24px;
+  --radius-md: 16px;
 }
 
 * {
@@ -24,234 +29,204 @@
 }
 
 body {
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-family: 'Inter', sans-serif;
   background-color: var(--bg);
   color: var(--text);
   line-height: 1.6;
-  padding: 20px;
+  padding: 40px;
   min-height: 100vh;
 }
 
 header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  margin-bottom: 30px;
-  border-bottom: 1px solid #333;
-  padding-bottom: 20px;
+  align-items: flex-start;
+  margin-bottom: 50px;
+  padding-bottom: 30px;
+  border-bottom: 1px solid rgba(255,255,255,0.05);
 }
 
 .branding {
   display: flex;
   align-items: center;
-  gap: 15px;
+  gap: 24px;
 }
 
-.logo-placeholder {
-  width: 50px;
-  height: 50px;
-  background: linear-gradient(135deg, var(--accent-purple), var(--accent));
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: bold;
-  font-size: 24px;
+.logo {
+  height: 100px;
+  filter: drop-shadow(0 0 10px rgba(0, 229, 255, 0.2));
 }
 
 h1 {
-  font-size: 1.5rem;
-  letter-spacing: 2px;
-  text-transform: uppercase;
+  font-size: 3rem;
+  font-weight: 900;
+  letter-spacing: -1px;
+  margin-bottom: 8px;
   background: linear-gradient(to right, #fff, var(--accent));
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 
+.subtitle {
+  color: var(--text-dim);
+  font-size: 1.1rem;
+  max-width: 600px;
+  line-height: 1.4;
+}
+
 .clock {
-  font-family: 'Courier New', monospace;
-  font-size: 1.5rem;
+  font-family: 'Monaco', 'Courier New', monospace;
+  font-size: 1.8rem;
+  font-weight: bold;
   color: var(--accent);
-  background: #000;
-  padding: 5px 15px;
-  border-radius: 8px;
-  border: 1px solid #333;
+  background: var(--accent-purple);
+  padding: 10px 24px;
+  border-radius: var(--radius-md);
+  box-shadow: 0 4px 20px rgba(98, 0, 238, 0.4);
+}
+
+/* Behavioral Trigger: Motivational Banner */
+.motivational-banner {
+  background: linear-gradient(90deg, var(--accent-purple), rgba(0, 229, 255, 0.2));
+  padding: 24px;
+  border-radius: var(--radius-lg);
+  margin-bottom: 40px;
+  text-align: center;
+  font-weight: 900;
+  font-size: 1.5rem;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  border: 1px solid rgba(0, 229, 255, 0.3);
+  animation: pulse-glow 2s infinite ease-in-out;
+  /* UX Rationale: Visual prominence and motion to drive immediate conversion/booking */
+}
+
+@keyframes pulse-glow {
+  0% { transform: scale(1); box-shadow: 0 0 0 rgba(0, 229, 255, 0); }
+  50% { transform: scale(1.02); box-shadow: 0 0 30px rgba(0, 229, 255, 0.3); }
+  100% { transform: scale(1); box-shadow: 0 0 0 rgba(0, 229, 255, 0); }
 }
 
 .date-nav {
   display: flex;
-  gap: 10px;
+  gap: 16px;
   overflow-x: auto;
-  padding-bottom: 15px;
-  margin-bottom: 20px;
-  scrollbar-width: thin;
+  padding-bottom: 20px;
+  margin-bottom: 40px;
+  scrollbar-width: none;
 }
 
 .date-item {
-  min-width: 80px;
+  min-width: 100px;
   background: var(--card-bg);
-  border: 1px solid #333;
-  border-radius: 12px;
-  padding: 10px;
+  border-radius: var(--radius-md);
+  padding: 20px;
   text-align: center;
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  border: 1px solid rgba(255,255,255,0.05);
 }
 
 .date-item.active {
   background: var(--accent);
   color: #000;
-  border-color: var(--accent);
+  transform: translateY(-5px);
+  box-shadow: 0 10px 30px rgba(0, 229, 255, 0.3);
 }
 
 .slots-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+  gap: 30px;
 }
 
 .slot-card {
   background: var(--card-bg);
-  border-radius: 20px;
-  padding: 20px;
-  border: 1px solid #333;
-  transition: transform 0.2s;
-  position: relative;
-  overflow: hidden;
+  border-radius: var(--radius-lg);
+  padding: 30px;
+  border: 1px solid rgba(255,255,255,0.05);
+  transition: all 0.3s ease;
 }
 
 .slot-card:hover {
-  transform: translateY(-5px);
-  border-color: #555;
+  background: var(--surface);
+  border-color: rgba(255,255,255,0.1);
+  transform: scale(1.02);
 }
 
-.slot-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 15px;
-}
-
-.time {
-  font-size: 1.2rem;
-  font-weight: 800;
-}
-
-.status-badge {
-  font-size: 0.7rem;
-  padding: 3px 8px;
-  border-radius: 4px;
-  font-weight: bold;
-  text-transform: uppercase;
-}
-
-.status-open { background: rgba(0, 242, 255, 0.1); color: var(--accent); }
-.status-deadline { background: rgba(255, 184, 77, 0.1); color: var(--warning); }
-.status-full { background: rgba(255, 77, 77, 0.1); color: var(--danger); }
-.status-done { background: rgba(160, 160, 160, 0.1); color: var(--text-dim); }
-
-.scoreboard {
-  background: #000;
-  border-radius: 12px;
-  padding: 10px;
-  text-align: center;
-  margin: 15px 0;
-  border: 1px solid #333;
-}
-
-.count {
-  font-family: 'Courier New', monospace;
+.activity-name {
   font-size: 1.8rem;
   font-weight: 900;
-  color: var(--accent);
+  margin-bottom: 4px;
 }
 
-.member-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 15px;
-  min-height: 30px;
-}
-
-.member-chip {
-  background: rgba(255,255,255,0.05);
-  padding: 4px 10px;
-  border-radius: 8px;
-  font-size: 0.85rem;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.remove-btn {
-  cursor: pointer;
+.instructor {
   color: var(--text-dim);
-  font-weight: bold;
+  font-size: 1rem;
+  margin-bottom: 20px;
 }
 
-.remove-btn:hover { color: var(--danger); }
-
-.booking-form {
-  display: flex;
-  gap: 10px;
+.occupancy-container {
+  margin: 24px 0;
 }
 
-input {
-  flex: 1;
-  background: #000;
-  border: 1px solid #444;
-  color: #fff;
-  padding: 8px 12px;
-  border-radius: 8px;
-  outline: none;
+.progress-bar {
+  height: 10px;
+  background: rgba(255,255,255,0.1);
+  border-radius: 5px;
+  overflow: hidden;
 }
 
-input:focus { border-color: var(--accent); }
+.progress-fill {
+  height: 100%;
+  transition: width 1s ease-out;
+}
 
-button {
-  background: var(--accent);
-  color: #000;
+.reserve-btn {
+  width: 100%;
+  background: var(--accent-purple);
+  color: white;
   border: none;
-  padding: 8px 16px;
-  border-radius: 8px;
+  padding: 16px;
+  border-radius: var(--radius-md);
   font-weight: bold;
+  font-size: 1.1rem;
   cursor: pointer;
+  transition: background 0.3s;
 }
 
-button:disabled {
-  background: #333;
-  color: #666;
-  cursor: not-allowed;
+.reserve-btn:hover {
+  background: var(--accent-soft);
 }
 
 .watermark {
   position: fixed;
-  bottom: -50px;
-  right: -50px;
-  opacity: 0.03;
-  font-size: 300px;
-  z-index: -1;
+  bottom: -100px;
+  right: -100px;
+  opacity: 0.05;
+  width: 600px;
   pointer-events: none;
 }
 </style>
 </head>
 <body>
 
-<div class="watermark">🐆</div>
+<img src="logo.png" class="watermark" alt="">
 
 <header>
   <div class="branding">
-    <img src="logo.png" alt="Logo" style="height: 80px;">
+    <img src="logo.png" alt="Logo" class="logo">
     <div>
-      <h1 style="font-size: 2rem; margin-bottom: 5px;">Reserva tu Lugar</h1>
-      <p style="color: var(--text-dim); font-size: 0.9rem; max-width: 500px; line-height: 1.2;">
-        Entrenamiento integral, para todas las edades, objetivos y necesidades de cada persona.
-      </p>
+      <h1>Reserva tu Lugar</h1>
+      <p class="subtitle">Entrenamiento integral, para todas las edades, objetivos y necesidades de cada persona.</p>
     </div>
   </div>
   <div class="clock" id="clock">00:00:00</div>
 </header>
+
+<div class="motivational-banner">
+  ¡Vamos a Entrenar hoy, Reserva tu lugar!
+</div>
 
 <div class="date-nav" id="date-nav"></div>
 
@@ -260,6 +235,8 @@ button:disabled {
 <script>
 const slotsData = {
   capacity: 15,
+  activities: ["Funcional", "Crossfit", "Boxeo", "Yoga", "HIIT"],
+  instructors: ["Prof. Franco", "Prof. Nicolas", "Prof. Maria", "Prof. Carlos"],
   schedule: {
     1: { start: 14, end: 21 }, // Mon
     2: { start: 16, end: 21 }, // Tue
@@ -290,8 +267,8 @@ function generateDateNav() {
     const item = document.createElement('div');
     item.className = `date-item ${d.toDateString() === selectedDate.toDateString() ? 'active' : ''}`;
     item.innerHTML = `
-      <div style="font-size: 0.7rem; opacity: 0.7">${d.toLocaleDateString('es', {weekday: 'short'})}</div>
-      <div style="font-size: 1.2rem; font-weight: bold">${d.getDate()}</div>
+      <div style="font-size: 0.8rem; opacity: 0.7; text-transform: uppercase; margin-bottom: 4px;">${d.toLocaleDateString('es', {weekday: 'short'})}</div>
+      <div style="font-size: 1.5rem; font-weight: 900">${d.getDate()}</div>
     `;
     item.onclick = () => {
       selectedDate = d;
@@ -310,102 +287,46 @@ function renderSlots() {
   const sched = slotsData.schedule[day];
 
   if(!sched) {
-    container.innerHTML = '<div style="grid-column: 1/-1; text-align: center; padding: 100px; color: var(--text-dim);">EL GIMNASIO PERMANECE CERRADO HOY</div>';
+    container.innerHTML = '<div style="grid-column: 1/-1; text-align: center; padding: 100px; color: var(--text-dim); font-size: 1.5rem; font-weight: 900;">EL GIMNASIO PERMANECE CERRADO HOY</div>';
     return;
   }
 
-  const now = new Date();
   const dateKey = selectedDate.toISOString().split('T')[0];
 
   for(let h = sched.start; h < sched.end; h++) {
     const slotKey = `${dateKey}-${h}`;
     const slotBookings = bookings[slotKey] || [];
-    const isFull = slotBookings.length >= slotsData.capacity;
+    const occupancy = slotBookings.length;
+    const perc = (occupancy / slotsData.capacity) * 100;
 
-    const slotTime = new Date(selectedDate);
-    slotTime.setHours(h, 0, 0);
-    const endTime = new Date(selectedDate);
-    endTime.setHours(h + 1, 0, 0);
+    const activity = slotsData.activities[h % slotsData.activities.length];
+    const instructor = slotsData.instructors[h % slotsData.instructors.length];
 
-    const diff = (slotTime - now) / (1000 * 60 * 60);
-
-    let status = 'OPEN';
-    let statusClass = 'status-open';
-
-    if (now > endTime) {
-      status = 'DONE';
-      statusClass = 'status-done';
-    } else if (diff < 2) {
-      status = 'DEADLINE';
-      statusClass = 'status-deadline';
-    } else if (isFull) {
-      status = 'FULL';
-      statusClass = 'status-full';
-    }
+    let color = 'var(--success)';
+    if(perc > 80) color = 'var(--danger)';
+    else if(perc > 50) color = 'var(--warning)';
 
     const card = document.createElement('div');
     card.className = 'slot-card';
     card.innerHTML = `
-      <div class="slot-header">
-        <div class="time">${h}:00 - ${h+1}:00</div>
-        <div class="status-badge ${statusClass}">${status}</div>
-      </div>
+      <div class="activity-name">${activity}</div>
+      <div class="instructor">${h}:00 · ${instructor}</div>
 
-      <div class="scoreboard">
-        <div style="font-size: 0.6rem; color: var(--text-dim); margin-bottom: 2px;">REMAINING SPOTS</div>
-        <div class="count">${slotBookings.length} / ${slotsData.capacity}</div>
-      </div>
-
-      <div class="member-list" id="members-${slotKey}"></div>
-
-      ${status === 'OPEN' && !isFull ? `
-        <div class="booking-form">
-          <input type="text" placeholder="Tu nombre..." id="input-${slotKey}">
-          <button onclick="book('${slotKey}')">RESERVAR</button>
+      <div class="occupancy-container">
+        <div style="display: flex; justify-content: space-between; margin-bottom: 8px; font-weight: bold; font-size: 0.9rem;">
+           <span>Ocupación</span>
+           <span style="color: ${color}">${Math.round(perc)}%</span>
         </div>
-      ` : ''}
+        <div class="progress-bar">
+          <div class="progress-fill" style="width: ${perc}%; background: ${color}"></div>
+        </div>
+      </div>
+
+      <button class="reserve-btn">${perc >= 100 ? 'LISTA DE ESPERA' : 'RESERVAR LUGAR'}</button>
     `;
 
     container.appendChild(card);
-    renderMembers(slotKey);
   }
-}
-
-function renderMembers(slotKey) {
-  const container = document.getElementById(`members-${slotKey}`);
-  const list = bookings[slotKey] || [];
-  container.innerHTML = '';
-
-  list.forEach((name, index) => {
-    const chip = document.createElement('div');
-    chip.className = 'member-chip';
-    chip.innerHTML = `
-      ${name}
-      <span class="remove-btn" onclick="cancel('${slotKey}', ${index})">&times;</span>
-    `;
-    container.appendChild(chip);
-  });
-}
-
-function book(slotKey) {
-  const input = document.getElementById(`input-${slotKey}`);
-  const name = input.value.trim();
-  if(!name) return;
-
-  if(!bookings[slotKey]) bookings[slotKey] = [];
-  bookings[slotKey].push(name);
-  save();
-  renderSlots();
-}
-
-function cancel(slotKey, index) {
-  bookings[slotKey].splice(index, 1);
-  save();
-  renderSlots();
-}
-
-function save() {
-  localStorage.setItem('gymBookings', JSON.stringify(bookings));
 }
 
 generateDateNav();
