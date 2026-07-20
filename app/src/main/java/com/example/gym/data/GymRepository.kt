@@ -31,7 +31,7 @@ class GymRepository(private val dao: GymDao) {
         val startHour = when (dayOfWeek) {
             DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY -> 14
             DayOfWeek.TUESDAY, DayOfWeek.THURSDAY -> 16
-            else -> return emptyList() // Weekends: Closed
+            else -> return emptyList()
         }
         val endHour = 21
 

@@ -92,7 +92,6 @@ fun SlotDetailPane(
         
         Spacer(modifier = Modifier.height(24.dp))
 
-        // Large Scoreboard
         Surface(
             color = Color.Black,
             shape = RoundedCornerShape(16.dp),
@@ -153,7 +152,6 @@ fun SlotDetailPane(
 
         Spacer(modifier = Modifier.height(32.dp))
 
-        // Booking Form (Expanded)
         if (slot.status == SlotStatus.OPEN && !slot.isFull) {
             SlotBookingForm(
                 slot = slot,

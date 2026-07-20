@@ -22,7 +22,7 @@ class DashboardViewModel(private val repository: GymRepository) : ViewModel() {
 
     val slots: StateFlow<List<Slot>> = combine(
         _selectedDate,
-        _currentTime // To trigger refresh on status change
+        _currentTime
     ) { date, _ ->
         date
     }.flatMapLatest { date ->

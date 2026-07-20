@@ -59,7 +59,6 @@ fun DashboardScreen(
         value = navigator.scaffoldValue,
         listPane = {
             Box(modifier = Modifier.fillMaxSize()) {
-                // Background Motif
                 Image(
                     painter = painterResource(id = R.drawable.logo),
                     contentDescription = null,
@@ -190,7 +189,6 @@ fun SlotCard(
                     }
                 }
 
-                // Scoreboard Counter
                 Surface(
                     color = Color.Black,
                     shape = RoundedCornerShape(8.dp),
@@ -210,7 +208,6 @@ fun SlotCard(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Booked Members
             if (slot.bookings.isNotEmpty()) {
                 Text(
                     text = "MEMBERS",
@@ -234,7 +231,6 @@ fun SlotCard(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Booking Form
             if (slot.status == SlotStatus.OPEN && !slot.isFull) {
                 if (isReserving) {
                     Row(
