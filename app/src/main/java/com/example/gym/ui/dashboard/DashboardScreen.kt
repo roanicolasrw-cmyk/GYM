@@ -346,17 +346,19 @@ fun HeaderSection(currentTime: String) {
             Spacer(modifier = Modifier.width(12.dp))
             Column {
                 Text(
-                    text = "INFINIT LIFE",
-                    style = MaterialTheme.typography.headlineSmall.copy(
+                    text = "Reserva tu Lugar",
+                    style = MaterialTheme.typography.headlineMedium.copy(
                         fontWeight = FontWeight.Black,
                         letterSpacing = 1.sp
                     ),
                     color = CyanAccent
                 )
                 Text(
-                    text = "GYM KIOSK",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color.White.copy(alpha = 0.7f)
+                    text = "Entrenamiento integral, para todas las edades, objetivos y necesidades de cada persona.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.8f),
+                    lineHeight = 14.sp,
+                    modifier = Modifier.padding(top = 2.dp).fillMaxWidth(0.7f)
                 )
             }
         }
