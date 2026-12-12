@@ -26,8 +26,12 @@ A high-energy fitness management application designed for kiosk-style gym slot b
 2.  Build and deploy the `:app` module to an Android device or emulator (minSdk 24).
 3.  The app uses Core Library Desugaring to support modern `java.time` APIs on older Android versions.
 
-### Web Prototype
-The web version is located in the `docs/` directory and can be hosted via GitHub Pages or any static web server.
+### Web App / PWA en Tiempo Real (Recomendado)
+La app liviana mobile-first está en la carpeta `docs/` (lista para desplegar en **Vercel** o **GitHub Pages** y ser instalada como PWA en Android e iPhone):
+- **Acceso rápido**: Nombre + Teléfono + PIN de 4 dígitos (Firebase Auth).
+- **Reservas y bajas al instante**: Cupo de 15 personas por turno sincronizado en tiempo real con **Cloud Firestore** (si un alumno se baja, el lugar se libera en el momento y avisa a quienes activaron la alerta).
+- **Panel Profesor**: Vista para Profe Nico & Esther con lista de alumnos por horario, enlace directo a WhatsApp, altas/bajas manuales, ajuste de cupos y cierre de feriados.
+- **Modo Demo Local**: Funciona sin configurar nada para probar en vivo; para activar Firebase gratis seguí la guía [FIREBASE_SETUP.md](FIREBASE_SETUP.md).
 
 ---
 

@@ -1,0 +1,289 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model (Multi-Tenant: Nina App)
+    // ===============================================================
+    //
+    // Collection: businesses/{businessId}/users/{uid}
+    // Document ID: Firebase Auth UID (uid)
+    // Fields (all required, no extraneous fields allowed):
+    //   - name: string (required, 2..60 chars) - Member or admin display name
+    //   - phone: string (required, 8..20 chars, PII) - Normalized phone number
+    //   - role: string (required, 'member' | 'admin', immutable for members) - Tenant role
+    //   - createdAt: number (required, >= 0, immutable) - Creation epoch ms (Date.now())
+    //
+    // Collection: businesses/{businessId}/slots/{slotId}
+    // Document ID: YYYY-MM-DD_HH (e.g., 2026-12-14_18), strictly matching date + '_' + zero-padded hour
+    // Fields (all required, no extraneous fields allowed):
+    //   - date: string (required, 10 chars YYYY-MM-DD, immutable via slotId) - Local date
+    //   - hour: int (required, 0..23, immutable via slotId) - Slot start hour
+    //   - capacity: int (required, 1..100; 15 on member create; immutable for members) - Max spots
+    //   - closed: bool (required; false on member create; immutable for members) - Slot closed flag
+    //   - attendees: map (required, <= 100 entries) - Map of { [attendeeKey]: { name, at, optional phone, optional manual } }
+    //       Member self-booking entries strictly allow only { name: string (1..60 chars), at: int (>= 0) }
+    //   - attendeeIds: list (required, <= 100 strings, exact match to attendees.keys()) - Indexed array for array-contains queries
+    //   - lastFreedAt: int (required, >= 0; 0 on member create; immutable on member book) - Epoch ms of last cancellation
+    //
+    // Access & Tenancy Assumptions:
+    //   - Complete tenant isolation: membership and admin roles are scoped strictly to businesses/{businessId}/users/{uid}.
+    //   - Admin roles are provisioned out-of-band (Firebase Console / Admin SDK) or by an existing admin of the same businessId.
+    //   - All other paths (including businesses/{businessId} root docs and legacy top-level collections) are denied by default.
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the document by UID
+    function isOwner(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    // Check if the businessId segment has a reasonable length
+    function isValidBusinessId(businessId) {
+      return businessId is string &&
+             businessId.size() >= 1 &&
+             businessId.size() <= 100;
+    }
+
+    // Path to a user's tenant profile document
+    function tenantUserPath(businessId, uid) {
+      return /databases/$(database)/documents/businesses/$(businessId)/users/$(uid);
+    }
+
+    // Check if the authenticated user belongs to the specified business tenant
+    function isBusinessMember(businessId) {
+      return isAuthenticated() &&
+             isValidBusinessId(businessId) &&
+             exists(tenantUserPath(businessId, request.auth.uid));
+    }
+
+    // Check if the authenticated user is an admin of the specified business tenant
+    function isBusinessAdmin(businessId) {
+      return isBusinessMember(businessId) &&
+             get(tenantUserPath(businessId, request.auth.uid)).data.role == 'admin';
+    }
+
+    // Validate that the document contains only the allowed fields
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    // Validate that the document contains all required fields
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    // Validate that none of the specified immutable fields changed on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate YYYY-MM-DD date string format (format check; calendar bounds 01..12 / 01..31)
+    function isValidDateOnly(dateStr) {
+      return dateStr is string &&
+             dateStr.size() == 10 &&
+             dateStr.matches("^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$");
+    }
+
+    // Compute canonical slotId (YYYY-MM-DD_HH) from date and hour
+    function expectedSlotId(dateStr, hour) {
+      return dateStr + "_" + (hour < 10 ? "0" + string(hour) : string(hour));
+    }
+
+    // ===============================================================
+    // Domain Validators (Called in BOTH create and update rules)
+    // ===============================================================
+
+    // Validate a tenant user profile document
+    function isValidUser(data) {
+      let allowedFields = ['name', 'phone', 'role', 'createdAt'];
+      return hasOnlyAllowedFields(data, allowedFields) &&
+             hasRequiredFields(data, allowedFields) &&
+             data.name is string &&
+             data.name.size() >= 2 &&
+             data.name.size() <= 60 &&
+             data.phone is string &&
+             data.phone.size() >= 8 &&
+             data.phone.size() <= 20 &&
+             data.role in ['member', 'admin'] &&
+             data.createdAt is number &&
+             data.createdAt >= 0;
+    }
+
+    // Validate a member's own attendee map entry inside a slot
+    function isValidMemberAttendee(entry) {
+      let allowedFields = ['name', 'at'];
+      return entry is map &&
+             hasOnlyAllowedFields(entry, allowedFields) &&
+             hasRequiredFields(entry, allowedFields) &&
+             entry.name is string &&
+             entry.name.size() >= 1 &&
+             entry.name.size() <= 60 &&
+             entry.at is int &&
+             entry.at >= 0;
+    }
+
+    // Validate a slot document schema, types, ranges, size bounds, and attendeeIds consistency
+    function isValidSlot(slotId, data) {
+      let allowedFields = [
+        'date', 'hour', 'capacity', 'closed', 'attendees', 'attendeeIds', 'lastFreedAt'
+      ];
+      return hasOnlyAllowedFields(data, allowedFields) &&
+             hasRequiredFields(data, allowedFields) &&
+             isValidDateOnly(data.date) &&
+             data.hour is int &&
+             data.hour >= 0 &&
+             data.hour <= 23 &&
+             slotId == expectedSlotId(data.date, data.hour) &&
+             data.capacity is int &&
+             data.capacity >= 1 &&
+             data.capacity <= 100 &&
+             data.closed is bool &&
+             data.attendees is map &&
+             data.attendees.size() <= 100 &&
+             data.attendeeIds is list &&
+             data.attendeeIds.size() == data.attendees.size() &&
+             data.attendeeIds.size() <= 100 &&
+             data.attendeeIds.hasAll(data.attendees.keys()) &&
+             data.lastFreedAt is int &&
+             data.lastFreedAt >= 0;
+    }
+
+    // Validate first member creating an empty slot for themselves
+    function isValidMemberSlotCreate(slotId, data) {
+      return isValidSlot(slotId, data) &&
+             data.capacity == 15 &&
+             data.closed == false &&
+             data.lastFreedAt == 0 &&
+             data.attendees.keys().hasOnly([request.auth.uid]) &&
+             data.attendees.size() == 1 &&
+             isValidMemberAttendee(data.attendees[request.auth.uid]) &&
+             data.attendeeIds == [request.auth.uid];
+    }
+
+    // Validate attendee map diff for member self-booking (called after schema/type guards)
+    function isValidMemberSelfBookDiff(data, prev) {
+      let diff = data.attendees.diff(prev.attendees);
+      return diff.addedKeys().hasOnly([request.auth.uid]) &&
+             diff.addedKeys().size() == 1 &&
+             diff.removedKeys().size() == 0 &&
+             diff.changedKeys().size() == 0 &&
+             isValidMemberAttendee(data.attendees[request.auth.uid]) &&
+             data.attendees.size() <= prev.capacity &&
+             data.attendeeIds.size() == data.attendees.size() &&
+             data.attendeeIds.hasAll(prev.attendeeIds) &&
+             request.auth.uid in data.attendeeIds;
+    }
+
+    // Validate member booking themselves into an existing open slot
+    function isValidMemberSelfBook(slotId) {
+      let data = request.resource.data;
+      let prev = resource.data;
+      return isValidSlot(slotId, data) &&
+             prev.closed == false &&
+             prev.attendees is map &&
+             prev.attendeeIds is list &&
+             prev.capacity is int &&
+             areImmutableFieldsUnchanged(['date', 'hour', 'capacity', 'closed', 'lastFreedAt']) &&
+             isValidMemberSelfBookDiff(data, prev);
+    }
+
+    // Validate attendee map diff for member self-cancellation (called after schema/type guards)
+    function isValidMemberSelfCancelDiff(data, prev) {
+      let diff = data.attendees.diff(prev.attendees);
+      return diff.removedKeys().hasOnly([request.auth.uid]) &&
+             diff.removedKeys().size() == 1 &&
+             diff.addedKeys().size() == 0 &&
+             diff.changedKeys().size() == 0 &&
+             data.attendeeIds.size() == data.attendees.size() &&
+             prev.attendeeIds.hasAll(data.attendeeIds) &&
+             !(request.auth.uid in data.attendeeIds);
+    }
+
+    // Validate member cancelling their own booking from an existing slot
+    function isValidMemberSelfCancel(slotId) {
+      let data = request.resource.data;
+      let prev = resource.data;
+      return isValidSlot(slotId, data) &&
+             prev.attendees is map &&
+             prev.attendeeIds is list &&
+             areImmutableFieldsUnchanged(['date', 'hour', 'capacity', 'closed']) &&
+             data.lastFreedAt is int &&
+             data.lastFreedAt >= 0 &&
+             isValidMemberSelfCancelDiff(data, prev);
+    }
+
+    // ===============================================================
+    // Multi-Tenant Business Collections
+    // ===============================================================
+
+    match /businesses/{businessId} {
+      // Deny direct access to business root documents by default
+      allow read, write: if false;
+
+      // Tenant user profiles (contains PII: phone)
+      match /users/{uid} {
+        // Users can read only their own profile; tenant admins can read/list all users in their tenant
+        allow read: if isValidBusinessId(businessId) &&
+                       (isOwner(uid) || isBusinessAdmin(businessId));
+
+        // Self-registration only, strictly locked to 'member' role (prevents privilege escalation)
+        allow create: if isValidBusinessId(businessId) &&
+                         isOwner(uid) &&
+                         isValidUser(request.resource.data) &&
+                         request.resource.data.role == 'member';
+
+        // Tenant admins can update users in their tenant; members can update own name/phone only
+        allow update: if isValidBusinessId(businessId) &&
+                         isValidUser(request.resource.data) &&
+                         (
+                           (isBusinessAdmin(businessId) &&
+                            (!('createdAt' in resource.data) || areImmutableFieldsUnchanged(['createdAt']))) ||
+                           (isOwner(uid) &&
+                            areImmutableFieldsUnchanged(['role', 'createdAt']))
+                         );
+
+        // Only tenant admins can delete user profiles
+        allow delete: if isValidBusinessId(businessId) &&
+                         isBusinessAdmin(businessId);
+      }
+
+      // Tenant booking slots: businesses/{businessId}/slots/{YYYY-MM-DD_HH}
+      match /slots/{slotId} {
+        // Strictly isolated to registered members/admins of this businessId
+        allow read: if isBusinessMember(businessId);
+
+        // Tenant admins can create/update any valid slot; members can create first booking or book/cancel self
+        allow create: if (isBusinessAdmin(businessId) &&
+                          isValidSlot(slotId, request.resource.data)) ||
+                         (isBusinessMember(businessId) &&
+                          isValidMemberSlotCreate(slotId, request.resource.data));
+
+        allow update: if (isBusinessAdmin(businessId) &&
+                          isValidSlot(slotId, request.resource.data)) ||
+                         (isBusinessMember(businessId) &&
+                          (isValidMemberSelfBook(slotId) || isValidMemberSelfCancel(slotId)));
+
+        // Only tenant admins can delete slots
+        allow delete: if isBusinessAdmin(businessId);
+      }
+    }
+
+    // ===============================================================
+    // Default Deny (All Other Paths)
+    // ===============================================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,1069 @@
+import { GYM_CONFIG } from './firebase-config.js';
+import {
+  formatLocalDate,
+  getHoursForDate,
+  getTodayLocalStr,
+  initDataService,
+  makeSlotId,
+  parseLocalDate,
+} from './data-service.js';
+
+// ============================================================================
+// Estado de la aplicación
+// ============================================================================
+
+const state = {
+  service: null,
+  user: null,
+  authMode: 'login', // 'login' | 'register'
+  activeTab: 'slots', // 'slots' | 'my-bookings' | 'admin'
+  selectedDate: getInitialSelectedDate(),
+  daySlots: {}, // { [hour]: slotObj }
+  prevDayCounts: null, // para detectar bajas en tiempo real
+  justFreedHours: {}, // { [hour]: expiresTimestamp }
+  watchedSlots: new Set(), // slotIds con alerta de cupo liberado
+  myBookings: [],
+  allUsers: {}, // solo admin
+  busySlots: new Set(),
+  adminModalHour: null,
+  pendingConfirmAction: null,
+  deferredInstallPrompt: null,
+};
+
+let unsubDaySlots = null;
+let unsubMyBookings = null;
+let unsubUsers = null;
+
+// ============================================================================
+// Helpers UI & formato
+// ============================================================================
+
+const $ = (id) => document.getElementById(id);
+
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function getInitialSelectedDate() {
+  const now = new Date();
+  const todayStr = formatLocalDate(now);
+  const todayHours = getHoursForDate(todayStr);
+  const hasFutureSlotToday = todayHours.some((h) => h + 1 > now.getHours());
+  if (todayHours.length > 0 && hasFutureSlotToday) {
+    return todayStr;
+  }
+  for (let i = 1; i < GYM_CONFIG.maxDaysAhead; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+    const str = formatLocalDate(d);
+    if (getHoursForDate(str).length > 0) return str;
+  }
+  return todayStr;
+}
+
+function formatLongDate(dateStr) {
+  const d = parseLocalDate(dateStr);
+  return d.toLocaleDateString('es-AR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
+}
+
+function formatShortDate(dateStr) {
+  const today = getTodayLocalStr();
+  if (dateStr === today) return 'Hoy';
+  const d = parseLocalDate(dateStr);
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  if (dateStr === formatLocalDate(tomorrow)) return 'Mañana';
+  return d.toLocaleDateString('es-AR', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  });
+}
+
+function formatHourRange(hour) {
+  const start = `${String(hour).padStart(2, '0')}:00`;
+  const end = `${String(hour + 1).padStart(2, '0')}:00`;
+  return { start, end };
+}
+
+function getSlotTimePhase(dateStr, hour) {
+  const now = new Date();
+  const todayStr = formatLocalDate(now);
+  if (dateStr < todayStr) return 'past';
+  if (dateStr > todayStr) return 'future';
+  const currentHour = now.getHours();
+  if (currentHour >= hour + 1) return 'past';
+  if (currentHour === hour) return 'ongoing';
+  return 'future';
+}
+
+function playFreeSpotChime() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(660, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(990, ctx.currentTime + 0.14);
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.36);
+  } catch {
+    // ignore audio restrictions
+  }
+}
+
+function showToast(message, { type = 'info', duration = 4000, actionLabel, onAction } = {}) {
+  const stack = $('toast-stack');
+  const el = document.createElement('div');
+  el.className = `toast toast-${type}`;
+
+  const span = document.createElement('span');
+  span.textContent = message;
+  el.appendChild(span);
+
+  if (actionLabel && onAction) {
+    const btn = document.createElement('button');
+    btn.className = 'toast-action';
+    btn.type = 'button';
+    btn.textContent = actionLabel;
+    btn.onclick = () => {
+      el.remove();
+      onAction();
+    };
+    el.appendChild(btn);
+  }
+
+  stack.appendChild(el);
+  setTimeout(() => {
+    el.style.opacity = '0';
+    el.style.transition = 'opacity 0.2s ease';
+    setTimeout(() => el.remove(), 220);
+  }, duration);
+}
+
+function formatScheduleSummary() {
+  const dayNames = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+  const entries = Object.entries(GYM_CONFIG.schedule || {})
+    .map(([d, s]) => `${dayNames[Number(d)]} ${s.start}–${s.end} hs`);
+  return entries.length ? entries.join(' · ') : 'Consultá los días disponibles.';
+}
+
+function applyBranding() {
+  document.title = `${GYM_CONFIG.tagline} · ${GYM_CONFIG.brandName}`;
+  $('auth-brand-name').textContent = GYM_CONFIG.brandName;
+  $('auth-brand-subtitle').textContent = GYM_CONFIG.subtitle;
+  $('topbar-brand-name').textContent = GYM_CONFIG.brandName;
+  $('topbar-role-tag').textContent = GYM_CONFIG.adminRoleLabel || 'ADMIN';
+  $('hero-kicker').textContent = GYM_CONFIG.instructors;
+  $('hero-title').textContent = GYM_CONFIG.heroTitle || '¡Vamos a entrenar hoy!';
+  $('hero-subtitle').textContent =
+    GYM_CONFIG.heroSubtitle || 'Reservá tu lugar directo. Si te bajás, el cupo se libera en el momento.';
+  $('capacity-meta').textContent = `Cupo máx. ${GYM_CONFIG.defaultCapacity}`;
+  const adminLabel = GYM_CONFIG.adminTabLabel || 'Gestión';
+  $('nav-admin-label').textContent = adminLabel;
+  $('admin-panel-title').textContent = `Panel ${adminLabel}`;
+  if (GYM_CONFIG.logoUrl) {
+    $('auth-logo-img').src = GYM_CONFIG.logoUrl;
+    $('topbar-logo-img').src = GYM_CONFIG.logoUrl;
+  }
+}
+
+// ============================================================================
+// Autenticación
+// ============================================================================
+
+function setAuthMode(mode) {
+  state.authMode = mode;
+  const isRegister = mode === 'register';
+  $('tab-login').classList.toggle('active', !isRegister);
+  $('tab-register').classList.toggle('active', isRegister);
+  $('tab-login').setAttribute('aria-selected', String(!isRegister));
+  $('tab-register').setAttribute('aria-selected', String(isRegister));
+  $('field-name').classList.toggle('hidden', !isRegister);
+  $('auth-submit-btn').textContent = isRegister ? 'Crear cuenta y entrar' : 'Ingresar a reservar';
+  $('auth-error').classList.add('hidden');
+}
+
+function showAuthError(msg) {
+  const el = $('auth-error');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+}
+
+async function handleAuthSubmit(ev) {
+  ev.preventDefault();
+  $('auth-error').classList.add('hidden');
+
+  const btn = $('auth-submit-btn');
+  const name = $('input-name').value;
+  const phone = $('input-phone').value;
+  const pin = $('input-pin').value;
+
+  btn.disabled = true;
+  const originalText = btn.textContent;
+  btn.textContent = 'Ingresando...';
+
+  try {
+    if (state.authMode === 'register') {
+      await state.service.register({ name, phone, pin });
+      showToast('¡Cuenta creada! Ya podés reservar tu lugar.', { type: 'success' });
+    } else {
+      await state.service.login({ phone, pin });
+      showToast('¡Bienvenido de nuevo!', { type: 'success' });
+    }
+    $('input-pin').value = '';
+  } catch (err) {
+    showAuthError(err.message || 'No se pudo iniciar sesión.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = originalText;
+  }
+}
+
+// ============================================================================
+// Suscripciones en tiempo real
+// ============================================================================
+
+function clearUserSubscriptions() {
+  if (unsubDaySlots) unsubDaySlots();
+  if (unsubMyBookings) unsubMyBookings();
+  if (unsubUsers) unsubUsers();
+  unsubDaySlots = null;
+  unsubMyBookings = null;
+  unsubUsers = null;
+}
+
+function subscribeSelectedDate() {
+  if (unsubDaySlots) unsubDaySlots();
+  state.prevDayCounts = null;
+  state.daySlots = {};
+
+  const targetDate = state.selectedDate;
+  unsubDaySlots = state.service.subscribeDaySlots(
+    targetDate,
+    (slotsMap) => {
+      if (targetDate !== state.selectedDate) return;
+
+      const newCounts = {};
+      const hours = getHoursForDate(targetDate);
+      hours.forEach((h) => {
+        const s = slotsMap[h];
+        newCounts[h] = s ? Object.keys(s.attendees || {}).length : 0;
+      });
+
+      // Detectar bajas en tiempo real para avisar al instante
+      if (state.prevDayCounts) {
+        hours.forEach((h) => {
+          const prev = state.prevDayCounts[h] ?? 0;
+          const curr = newCounts[h] ?? 0;
+          const slot = slotsMap[h];
+          const isMeBooked = Boolean(slot?.attendees?.[state.user?.uid]);
+          const slotId = makeSlotId(targetDate, h);
+
+          if (curr < prev && !isMeBooked) {
+            state.justFreedHours[h] = Date.now() + 12000;
+            const cap = slot?.capacity || GYM_CONFIG.defaultCapacity;
+            const free = Math.max(0, cap - curr);
+            const { start } = formatHourRange(h);
+
+            if (state.watchedSlots.has(slotId)) {
+              state.watchedSlots.delete(slotId);
+              playFreeSpotChime();
+              if ('Notification' in window && Notification.permission === 'granted') {
+                new Notification(`¡Se liberó un lugar en ${GYM_CONFIG.brandName}!`, {
+                  body: `Turno ${start} (${formatShortDate(targetDate)}) ahora tiene ${free} lugar(es) libre(s).`,
+                  icon: GYM_CONFIG.logoUrl || 'logo.png',
+                });
+              }
+              showToast(`🔔 ¡Se liberó lugar a las ${start}! (${curr}/${cap})`, {
+                type: 'freed',
+                duration: 8000,
+                actionLabel: 'Reservar',
+                onAction: () => handleBookSlot(targetDate, h),
+              });
+            } else {
+              showToast(`⚡ ¡Se liberó 1 lugar en el turno de las ${start}! (${free} disp.)`, {
+                type: 'freed',
+                duration: 5000,
+              });
+            }
+          }
+        });
+      }
+
+      state.prevDayCounts = newCounts;
+      state.daySlots = slotsMap;
+      renderSlots();
+      if (state.user?.role === 'admin') {
+        renderAdminView();
+        if (state.adminModalHour !== null) {
+          renderAdminSlotModal(state.adminModalHour);
+        }
+      }
+    },
+    (err) => {
+      showToast(`Error de sincronización: ${err.message}`, { type: 'error' });
+    }
+  );
+}
+
+function handleUserAuthenticated(user) {
+  state.user = user;
+  clearUserSubscriptions();
+
+  if (!user) {
+    $('app-shell').classList.add('hidden');
+    $('auth-screen').classList.remove('hidden');
+    $('demo-auth-box').classList.toggle('hidden', state.service.mode !== 'demo');
+    return;
+  }
+
+  $('auth-screen').classList.add('hidden');
+  $('app-shell').classList.remove('hidden');
+
+  $('topbar-user-name').textContent = user.name;
+  const isAdmin = user.role === 'admin';
+  $('topbar-role-tag').classList.toggle('hidden', !isAdmin);
+  $('nav-admin').classList.toggle('hidden', !isAdmin);
+
+  if (!isAdmin && state.activeTab === 'admin') {
+    switchTab('slots');
+  }
+
+  // Suscribir a mis turnos en tiempo real
+  unsubMyBookings = state.service.subscribeMyBookings(user.uid, (list) => {
+    state.myBookings = list;
+    renderMyBookings();
+    renderDateNavs();
+  });
+
+  // Si es profesor, suscribir a lista de usuarios para teléfonos/WhatsApp
+  if (isAdmin) {
+    unsubUsers = state.service.subscribeAllUsers((usersMap) => {
+      state.allUsers = usersMap;
+      if (state.adminModalHour !== null) {
+        renderAdminSlotModal(state.adminModalHour);
+      }
+    });
+  }
+
+  renderDateNavs();
+  subscribeSelectedDate();
+}
+
+// ============================================================================
+// Navegación de pestañas y fechas
+// ============================================================================
+
+function switchTab(tab) {
+  state.activeTab = tab;
+  $('view-slots').classList.toggle('hidden', tab !== 'slots');
+  $('view-my-bookings').classList.toggle('hidden', tab !== 'my-bookings');
+  $('view-admin').classList.toggle('hidden', tab !== 'admin');
+
+  $('nav-slots').classList.toggle('active', tab === 'slots');
+  $('nav-my-bookings').classList.toggle('active', tab === 'my-bookings');
+  $('nav-admin').classList.toggle('active', tab === 'admin');
+
+  if (tab === 'admin') {
+    renderDateNavs();
+    renderAdminView();
+  }
+}
+
+function selectDate(dateStr) {
+  if (state.selectedDate === dateStr) return;
+  state.selectedDate = dateStr;
+  state.justFreedHours = {};
+  renderDateNavs();
+  subscribeSelectedDate();
+}
+
+function renderDateNavs() {
+  const bookedDates = new Set(state.myBookings.map((b) => b.date));
+  const label = formatLongDate(state.selectedDate);
+  $('selected-date-label').textContent = label;
+  $('admin-date-label').textContent = label;
+
+  const containers = [$('date-nav'), $('admin-date-nav')];
+  const now = new Date();
+
+  containers.forEach((container) => {
+    container.innerHTML = '';
+    for (let i = 0; i < GYM_CONFIG.maxDaysAhead; i++) {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+      const dateStr = formatLocalDate(d);
+      const isOpen = getHoursForDate(dateStr).length > 0;
+      const isActive = dateStr === state.selectedDate;
+      const hasMyBooking = bookedDates.has(dateStr);
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `date-pill${isActive ? ' active' : ''}${!isOpen ? ' closed-day' : ''}`;
+      btn.setAttribute('aria-selected', String(isActive));
+
+      const dayLabel = i === 0 ? 'HOY' : d.toLocaleDateString('es-AR', { weekday: 'short' }).replace('.', '');
+      btn.innerHTML = `
+        <div class="day-name">${escapeHtml(dayLabel)}</div>
+        <div class="day-num">${d.getDate()}</div>
+        ${hasMyBooking ? '<div class="day-dot" title="Tenés un turno"></div>' : '<div style="height: 9px;"></div>'}
+      `;
+      btn.onclick = () => selectDate(dateStr);
+      container.appendChild(btn);
+    }
+  });
+}
+
+// ============================================================================
+// Render: Grilla de Turnos (Alumno)
+// ============================================================================
+
+function renderSlots() {
+  const container = $('slots-grid');
+  const hours = getHoursForDate(state.selectedDate);
+
+  if (hours.length === 0) {
+    container.innerHTML = `
+      <div class="empty-state">
+        <h3>No hay turnos programados este día</h3>
+        <p>Horarios habituales: ${escapeHtml(formatScheduleSummary())}.</p>
+        <button id="btn-jump-next-open" class="btn-ghost" type="button">Ir al próximo día abierto</button>
+      </div>
+    `;
+    const jumpBtn = $('btn-jump-next-open');
+    if (jumpBtn) {
+      jumpBtn.onclick = () => {
+        const now = new Date();
+        for (let i = 0; i < GYM_CONFIG.maxDaysAhead; i++) {
+          const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+          const str = formatLocalDate(d);
+          if (str > state.selectedDate && getHoursForDate(str).length > 0) {
+            selectDate(str);
+            return;
+          }
+        }
+      };
+    }
+    return;
+  }
+
+  const nowTs = Date.now();
+  container.innerHTML = '';
+
+  hours.forEach((hour) => {
+    const slot = state.daySlots[hour] || {
+      slotId: makeSlotId(state.selectedDate, hour),
+      date: state.selectedDate,
+      hour,
+      capacity: GYM_CONFIG.defaultCapacity,
+      closed: false,
+      attendees: {},
+      attendeeIds: [],
+    };
+
+    const count = Object.keys(slot.attendees || {}).length;
+    const capacity = Number(slot.capacity || GYM_CONFIG.defaultCapacity);
+    const remaining = Math.max(0, capacity - count);
+    const perc = Math.min(100, Math.round((count / capacity) * 100));
+
+    const isBooked = Boolean(slot.attendees?.[state.user?.uid]);
+    const phase = getSlotTimePhase(state.selectedDate, hour);
+    const isPast = phase === 'past';
+    const isClosed = Boolean(slot.closed);
+    const isFull = count >= capacity;
+    const isJustFreed =
+      !isBooked && !isFull && !isClosed && !isPast && (state.justFreedHours[hour] || 0) > nowTs;
+    const isBusy = state.busySlots.has(slot.slotId);
+    const isWatching = state.watchedSlots.has(slot.slotId);
+
+    const { start, end } = formatHourRange(hour);
+
+    let barColor = 'var(--success)';
+    if (isFull) barColor = 'var(--danger)';
+    else if (perc >= 75) barColor = 'var(--warning)';
+
+    let badgeHtml = `<span class="status-badge badge-open">${remaining} libres</span>`;
+    if (isClosed) {
+      badgeHtml = `<span class="status-badge badge-muted">Cerrado</span>`;
+    } else if (isPast) {
+      badgeHtml = `<span class="status-badge badge-muted">Finalizado</span>`;
+    } else if (isBooked) {
+      badgeHtml = `<span class="status-badge badge-booked">✓ Tu lugar</span>`;
+    } else if (isJustFreed) {
+      badgeHtml = `<span class="status-badge badge-freed">⚡ ¡Lugar liberado!</span>`;
+    } else if (isFull) {
+      badgeHtml = `<span class="status-badge badge-full">Completo</span>`;
+    } else if (remaining <= 3) {
+      badgeHtml = `<span class="status-badge badge-low">¡Últimos ${remaining}!</span>`;
+    }
+
+    const card = document.createElement('article');
+    card.className = [
+      'slot-card',
+      isBooked ? 'is-booked' : '',
+      isJustFreed ? 'just-freed' : '',
+      isPast ? 'is-past' : '',
+      isClosed ? 'is-closed' : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+
+    card.innerHTML = `
+      <div class="slot-top">
+        <div>
+          <div class="slot-time">${start} <small>a ${end} hs</small></div>
+          <div class="slot-instructor">${escapeHtml(GYM_CONFIG.instructors)} · ${escapeHtml(GYM_CONFIG.activityLabel)}</div>
+        </div>
+        ${badgeHtml}
+      </div>
+
+      <div>
+        <div class="occupancy-row">
+          <span class="occupancy-count">${count} / ${capacity} anotados</span>
+          <span class="occupancy-free">${
+            isClosed
+              ? 'Turno cerrado'
+              : isPast
+              ? 'Ya pasó'
+              : phase === 'ongoing'
+              ? 'En curso ahora'
+              : isFull
+              ? 'Sin lugares'
+              : `${remaining} ${remaining === 1 ? 'lugar disponible' : 'lugares disponibles'}`
+          }</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" style="width: ${perc}%; background: ${barColor};"></div>
+        </div>
+      </div>
+
+      <div class="slot-actions"></div>
+    `;
+
+    const actionsEl = card.querySelector('.slot-actions');
+
+    if (isClosed || isPast) {
+      const disabledBtn = document.createElement('button');
+      disabledBtn.type = 'button';
+      disabledBtn.className = 'btn-ghost';
+      disabledBtn.style.width = '100%';
+      disabledBtn.disabled = true;
+      disabledBtn.textContent = isClosed ? 'Turno suspendido' : 'Turno finalizado';
+      actionsEl.appendChild(disabledBtn);
+    } else if (isBooked) {
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'btn-danger-outline';
+      cancelBtn.disabled = isBusy;
+      cancelBtn.textContent = isBusy ? 'Liberando lugar...' : 'Bajarme del turno';
+      cancelBtn.onclick = () => askCancelConfirmation(state.selectedDate, hour);
+      actionsEl.appendChild(cancelBtn);
+    } else if (isFull) {
+      const watchBtn = document.createElement('button');
+      watchBtn.type = 'button';
+      watchBtn.className = `btn-watch${isWatching ? ' watching' : ''}`;
+      watchBtn.textContent = isWatching
+        ? '🔔 Te avisaremos apenas alguien se baje'
+        : '🔔 Avisarme si se libera un lugar';
+      watchBtn.onclick = () => toggleWatchSlot(slot.slotId, start);
+      actionsEl.appendChild(watchBtn);
+    } else {
+      const bookBtn = document.createElement('button');
+      bookBtn.type = 'button';
+      bookBtn.className = `btn-primary${isJustFreed ? ' btn-cyan' : ''}`;
+      bookBtn.disabled = isBusy;
+      bookBtn.textContent = isBusy
+        ? 'Reservando...'
+        : isJustFreed
+        ? '¡Reservar lugar liberado!'
+        : 'Reservar mi lugar';
+      bookBtn.onclick = () => handleBookSlot(state.selectedDate, hour);
+      actionsEl.appendChild(bookBtn);
+    }
+
+    container.appendChild(card);
+  });
+}
+
+// ============================================================================
+// Acciones de Reserva, Baja y Alerta de Cupo Liberado
+// ============================================================================
+
+async function handleBookSlot(date, hour) {
+  if (!state.user) return;
+  const slotId = makeSlotId(date, hour);
+  if (state.busySlots.has(slotId)) return;
+
+  state.busySlots.add(slotId);
+  renderSlots();
+
+  try {
+    await state.service.bookSlot({ date, hour, user: state.user });
+    const { start } = formatHourRange(hour);
+    showToast(`✓ ¡Lugar reservado! ${formatShortDate(date)} a las ${start} hs`, {
+      type: 'success',
+    });
+  } catch (err) {
+    showToast(err.message || 'No se pudo completar la reserva.', { type: 'error' });
+  } finally {
+    state.busySlots.delete(slotId);
+    renderSlots();
+  }
+}
+
+function askCancelConfirmation(date, hour) {
+  const { start } = formatHourRange(hour);
+  $('confirm-title').textContent = `¿Bajarte del turno de las ${start}?`;
+  $('confirm-text').textContent = `Día ${formatLongDate(date)}. Apenas confirmes, tu lugar quedará libre en el momento para otro compañero.`;
+  state.pendingConfirmAction = async () => {
+    const slotId = makeSlotId(date, hour);
+    state.busySlots.add(slotId);
+    renderSlots();
+    try {
+      await state.service.cancelSlot({ date, hour, uid: state.user.uid });
+      showToast(`Te bajaste del turno de las ${start}. ¡Cupo liberado al instante!`, {
+        type: 'info',
+      });
+    } catch (err) {
+      showToast(err.message || 'No se pudo cancelar la reserva.', { type: 'error' });
+    } finally {
+      state.busySlots.delete(slotId);
+      renderSlots();
+    }
+  };
+  $('confirm-modal').classList.remove('hidden');
+}
+
+function closeConfirmModal() {
+  $('confirm-modal').classList.add('hidden');
+  state.pendingConfirmAction = null;
+}
+
+async function toggleWatchSlot(slotId, startLabel) {
+  if (state.watchedSlots.has(slotId)) {
+    state.watchedSlots.delete(slotId);
+    showToast(`Alerta desactivada para el turno de las ${startLabel}.`);
+  } else {
+    state.watchedSlots.add(slotId);
+    if ('Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission().catch(() => {});
+    }
+    showToast(`🔔 Listo: si alguien se baja de las ${startLabel}, te avisamos al instante.`, {
+      type: 'freed',
+    });
+  }
+  renderSlots();
+}
+
+// ============================================================================
+// Render: Mis Turnos
+// ============================================================================
+
+function renderMyBookings() {
+  const list = state.myBookings.filter(
+    (b) => getSlotTimePhase(b.date, b.hour) !== 'past'
+  );
+  const badge = $('nav-my-badge');
+  badge.textContent = String(list.length);
+  badge.classList.toggle('hidden', list.length === 0);
+
+  $('my-bookings-count').textContent = `${list.length} ${
+    list.length === 1 ? 'reservado' : 'reservados'
+  }`;
+
+  const container = $('my-bookings-list');
+  if (list.length === 0) {
+    container.innerHTML = `
+      <div class="empty-state">
+        <h3>Todavía no reservaste turnos</h3>
+        <p>Elegí un horario disponible en la pestaña Turnos y asegurá tu lugar con un toque.</p>
+        <button id="btn-go-slots" class="btn-primary" type="button" style="max-width: 240px; margin: 0 auto;">
+          Ver horarios disponibles
+        </button>
+      </div>
+    `;
+    $('btn-go-slots').onclick = () => switchTab('slots');
+    return;
+  }
+
+  container.innerHTML = '';
+  list.forEach((slot) => {
+    const { start, end } = formatHourRange(slot.hour);
+    const count = Object.keys(slot.attendees || {}).length;
+    const cap = slot.capacity || GYM_CONFIG.defaultCapacity;
+
+    const card = document.createElement('div');
+    card.className = 'my-booking-card';
+    card.innerHTML = `
+      <div>
+        <div class="my-booking-date">${escapeHtml(formatLongDate(slot.date))}</div>
+        <div class="my-booking-time">${start} a ${end} hs</div>
+        <div class="my-booking-sub">${escapeHtml(GYM_CONFIG.instructors)} · ${count}/${cap} anotados</div>
+      </div>
+      <button class="btn-danger-outline" type="button" style="width: auto; padding: 10px 14px;">
+        Bajarme
+      </button>
+    `;
+    card.querySelector('button').onclick = () =>
+      askCancelConfirmation(slot.date, slot.hour);
+    container.appendChild(card);
+  });
+}
+
+// ============================================================================
+// Render: Panel Profesor / Admin
+// ============================================================================
+
+function renderAdminView() {
+  if (state.user?.role !== 'admin') return;
+
+  const hours = getHoursForDate(state.selectedDate);
+  const container = $('admin-slots-list');
+
+  if (hours.length === 0) {
+    $('kpi-booked').textContent = '0';
+    $('kpi-free').textContent = '0';
+    $('kpi-full').textContent = '0';
+    $('btn-toggle-day-closed').classList.add('hidden');
+    container.innerHTML = `
+      <div class="empty-state">
+        <h3>Día sin horarios regulares</h3>
+        <p>Sábados y domingos el gimnasio permanece cerrado.</p>
+      </div>
+    `;
+    return;
+  }
+
+  let totalBooked = 0;
+  let totalFree = 0;
+  let totalFull = 0;
+  let allClosed = true;
+
+  container.innerHTML = '';
+
+  hours.forEach((hour) => {
+    const slot = state.daySlots[hour] || {
+      slotId: makeSlotId(state.selectedDate, hour),
+      date: state.selectedDate,
+      hour,
+      capacity: GYM_CONFIG.defaultCapacity,
+      closed: false,
+      attendees: {},
+    };
+    const entries = Object.entries(slot.attendees || {});
+    const count = entries.length;
+    const cap = Number(slot.capacity || GYM_CONFIG.defaultCapacity);
+    const isClosed = Boolean(slot.closed);
+
+    if (!isClosed) {
+      allClosed = false;
+      totalBooked += count;
+      totalFree += Math.max(0, cap - count);
+      if (count >= cap) totalFull += 1;
+    }
+
+    const { start, end } = formatHourRange(hour);
+    const namesPreview =
+      entries.length > 0
+        ? entries
+            .slice(0, 4)
+            .map(([, a]) => a.name)
+            .join(', ') + (entries.length > 4 ? ` y ${entries.length - 4} más` : '')
+        : 'Sin alumnos anotados aún';
+
+    let pillClass = 'badge-open';
+    let pillText = `${count}/${cap}`;
+    if (isClosed) {
+      pillClass = 'badge-muted';
+      pillText = 'Cerrado';
+    } else if (count >= cap) {
+      pillClass = 'badge-full';
+      pillText = `${count}/${cap} LLENO`;
+    } else if (cap - count <= 3) {
+      pillClass = 'badge-low';
+    }
+
+    const row = document.createElement('div');
+    row.className = 'admin-slot-row';
+    row.innerHTML = `
+      <div class="admin-slot-left">
+        <div class="admin-slot-title">
+          <span>${start} - ${end}</span>
+          <span class="status-badge ${pillClass}">${pillText}</span>
+        </div>
+        <div class="admin-slot-preview">${escapeHtml(namesPreview)}</div>
+      </div>
+      <button class="btn-ghost" type="button">Gestionar</button>
+    `;
+    row.querySelector('button').onclick = () => openAdminSlotModal(hour);
+    container.appendChild(row);
+  });
+
+  $('kpi-booked').textContent = String(totalBooked);
+  $('kpi-free').textContent = String(totalFree);
+  $('kpi-full').textContent = String(totalFull);
+
+  const toggleDayBtn = $('btn-toggle-day-closed');
+  toggleDayBtn.classList.remove('hidden');
+  toggleDayBtn.textContent = allClosed ? 'Reabrir este día' : 'Cerrar día (Feriado)';
+  toggleDayBtn.onclick = async () => {
+    toggleDayBtn.disabled = true;
+    try {
+      await state.service.adminToggleDayClosed({
+        date: state.selectedDate,
+        hours,
+        closed: !allClosed,
+      });
+      showToast(
+        allClosed ? 'Día reabierto para reservas.' : 'Día cerrado (Feriado) en tiempo real.',
+        { type: 'success' }
+      );
+    } catch (err) {
+      showToast(err.message || 'No se pudo actualizar el día.', { type: 'error' });
+    } finally {
+      toggleDayBtn.disabled = false;
+    }
+  };
+}
+
+function openAdminSlotModal(hour) {
+  state.adminModalHour = hour;
+  renderAdminSlotModal(hour);
+  $('admin-slot-modal').classList.remove('hidden');
+}
+
+function closeAdminSlotModal() {
+  state.adminModalHour = null;
+  $('admin-slot-modal').classList.add('hidden');
+}
+
+function renderAdminSlotModal(hour) {
+  const slot = state.daySlots[hour] || {
+    slotId: makeSlotId(state.selectedDate, hour),
+    date: state.selectedDate,
+    hour,
+    capacity: GYM_CONFIG.defaultCapacity,
+    closed: false,
+    attendees: {},
+  };
+
+  const { start, end } = formatHourRange(hour);
+  const cap = Number(slot.capacity || GYM_CONFIG.defaultCapacity);
+  const entries = Object.entries(slot.attendees || {}).sort(
+    (a, b) => (a[1].at || 0) - (b[1].at || 0)
+  );
+
+  $('admin-modal-title').textContent = `Turno ${start} a ${end} hs`;
+  $('admin-modal-subtitle').textContent = `${formatLongDate(state.selectedDate)} · ${entries.length}/${cap} anotados`;
+  $('admin-cap-value').textContent = String(cap);
+  $('admin-toggle-slot-closed').textContent = slot.closed ? 'Reabrir turno' : 'Cerrar turno';
+
+  $('admin-cap-minus').onclick = async () => {
+    if (cap <= 1) return;
+    await state.service.adminUpdateSlot({
+      date: state.selectedDate,
+      hour,
+      capacity: cap - 1,
+    });
+  };
+  $('admin-cap-plus').onclick = async () => {
+    await state.service.adminUpdateSlot({
+      date: state.selectedDate,
+      hour,
+      capacity: cap + 1,
+    });
+  };
+  $('admin-toggle-slot-closed').onclick = async () => {
+    await state.service.adminUpdateSlot({
+      date: state.selectedDate,
+      hour,
+      closed: !slot.closed,
+    });
+    showToast(slot.closed ? 'Turno reabierto.' : 'Turno cerrado.', { type: 'info' });
+  };
+  $('admin-copy-wa').onclick = async () => {
+    const lines = [
+      `🏋️ *${GYM_CONFIG.brandName}* — ${formatLongDate(state.selectedDate)} (${start} hs)`,
+      `Cupo: ${entries.length}/${cap}`,
+      '',
+      ...(entries.length
+        ? entries.map(([, a], i) => `${i + 1}. ${a.name}`)
+        : ['(Sin anotados todavía)']),
+    ];
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      showToast('Lista copiada para pegar en WhatsApp.', { type: 'success' });
+    } catch {
+      showToast('No se pudo copiar automáticamente.', { type: 'error' });
+    }
+  };
+
+  const listEl = $('admin-attendees-container');
+  if (entries.length === 0) {
+    listEl.innerHTML = `<div class="attendee-meta" style="text-align: center; padding: 16px;">Todavía no hay alumnos anotados en este horario.</div>`;
+    return;
+  }
+
+  listEl.innerHTML = '';
+  entries.forEach(([key, attendee], idx) => {
+    const userDoc = state.allUsers[key];
+    const phone = attendee.phone || userDoc?.phone || '';
+    const timeStr = attendee.at
+      ? new Date(attendee.at).toLocaleTimeString('es-AR', {
+          hour: '2-digit',
+          minute: '2-digit',
+        })
+      : '';
+
+    const item = document.createElement('div');
+    item.className = 'attendee-item';
+    item.innerHTML = `
+      <div class="attendee-info">
+        <span class="attendee-num">${idx + 1}</span>
+        <div style="min-width: 0;">
+          <div class="attendee-name">${escapeHtml(attendee.name)}</div>
+          <div class="attendee-meta">${phone ? escapeHtml(phone) : 'Sin tel.'}${timeStr ? ` · Anotado ${timeStr}` : ''}${attendee.manual ? ' · Manual' : ''}</div>
+        </div>
+      </div>
+      <div class="attendee-actions">
+        ${phone ? `<a class="btn-wa" href="https://wa.me/${encodeURIComponent(phone)}" target="_blank" rel="noopener">WA</a>` : ''}
+        <button class="btn-remove" type="button">Quitar</button>
+      </div>
+    `;
+    item.querySelector('.btn-remove').onclick = async () => {
+      try {
+        await state.service.adminRemoveAttendee({
+          date: state.selectedDate,
+          hour,
+          attendeeKey: key,
+        });
+        showToast(`${attendee.name} quitado del turno. Cupo liberado.`, { type: 'info' });
+      } catch (err) {
+        showToast(err.message || 'No se pudo quitar al alumno.', { type: 'error' });
+      }
+    };
+    listEl.appendChild(item);
+  });
+}
+
+// ============================================================================
+// Reloj, PWA Install & Bootstrap
+// ============================================================================
+
+function startClock() {
+  const tick = () => {
+    const now = new Date();
+    $('live-clock').textContent = now.toLocaleTimeString('es-AR', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  };
+  tick();
+  setInterval(tick, 15000);
+}
+
+function setupPWA() {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+
+  window.addEventListener('beforeinstallprompt', (ev) => {
+    ev.preventDefault();
+    state.deferredInstallPrompt = ev;
+    $('install-banner').classList.remove('hidden');
+  });
+
+  $('btn-install-pwa').onclick = async () => {
+    if (!state.deferredInstallPrompt) return;
+    state.deferredInstallPrompt.prompt();
+    await state.deferredInstallPrompt.userChoice;
+    state.deferredInstallPrompt = null;
+    $('install-banner').classList.add('hidden');
+  };
+}
+
+function bindEvents() {
+  $('tab-login').onclick = () => setAuthMode('login');
+  $('tab-register').onclick = () => setAuthMode('register');
+  $('auth-form').onsubmit = handleAuthSubmit;
+
+  $('btn-demo-member').onclick = () => state.service.demoQuickLogin('member');
+  $('btn-demo-admin').onclick = () => state.service.demoQuickLogin('admin');
+
+  $('btn-logout').onclick = async () => {
+    await state.service.logout();
+    showToast('Sesión cerrada.');
+  };
+
+  $('nav-slots').onclick = () => switchTab('slots');
+  $('nav-my-bookings').onclick = () => switchTab('my-bookings');
+  $('nav-admin').onclick = () => switchTab('admin');
+
+  $('confirm-close').onclick = closeConfirmModal;
+  $('confirm-cancel-btn').onclick = closeConfirmModal;
+  $('confirm-modal').onclick = (ev) => {
+    if (ev.target === $('confirm-modal')) closeConfirmModal();
+  };
+  $('confirm-ok-btn').onclick = async () => {
+    const fn = state.pendingConfirmAction;
+    closeConfirmModal();
+    if (fn) await fn();
+  };
+
+  $('admin-modal-close').onclick = closeAdminSlotModal;
+  $('admin-slot-modal').onclick = (ev) => {
+    if (ev.target === $('admin-slot-modal')) closeAdminSlotModal();
+  };
+
+  $('admin-manual-form').onsubmit = async (ev) => {
+    ev.preventDefault();
+    if (state.adminModalHour === null) return;
+    const nameInput = $('admin-manual-name');
+    const phoneInput = $('admin-manual-phone');
+    try {
+      await state.service.adminAddAttendee({
+        date: state.selectedDate,
+        hour: state.adminModalHour,
+        name: nameInput.value,
+        phone: phoneInput.value,
+      });
+      nameInput.value = '';
+      phoneInput.value = '';
+      showToast('Alumno agregado al turno.', { type: 'success' });
+    } catch (err) {
+      showToast(err.message || 'No se pudo agregar.', { type: 'error' });
+    }
+  };
+}
+
+async function bootstrap() {
+  applyBranding();
+  bindEvents();
+  startClock();
+  setupPWA();
+
+  state.service = await initDataService();
+
+  const isDemo = state.service.mode === 'demo';
+  $('live-status').classList.toggle('demo', isDemo);
+  $('live-status-text').textContent = isDemo ? 'Modo Demo' : 'En vivo';
+  $('demo-banner').classList.toggle('hidden', !isDemo);
+
+  state.service.onAuthChange(handleUserAuthenticated);
+}
+
+bootstrap();

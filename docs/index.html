@@ -1,337 +1,299 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Reserva tu Lugar · Infinit Life Gym</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
-<style>
-:root {
-  --bg: #0c0c0c;
-  --card-bg: #1e1e1e;
-  --surface: #252525;
-  --accent: #00e5ff;
-  --accent-purple: #6200ee;
-  --accent-soft: #bb86fc;
-  --text: #ffffff;
-  --text-dim: rgba(255, 255, 255, 0.5);
-  --success: #4caf50;
-  --warning: #ffc107;
-  --danger: #f44336;
-  --radius-lg: 24px;
-  --radius-md: 16px;
-}
-
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
-
-body {
-  font-family: 'Inter', sans-serif;
-  background-color: var(--bg);
-  color: var(--text);
-  line-height: 1.6;
-  padding: 40px;
-  min-height: 100vh;
-}
-
-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 50px;
-  padding-bottom: 30px;
-  border-bottom: 1px solid rgba(255,255,255,0.05);
-}
-
-.branding {
-  display: flex;
-  align-items: center;
-  gap: 24px;
-}
-
-.logo {
-  height: 100px;
-  filter: drop-shadow(0 0 10px rgba(0, 229, 255, 0.2));
-}
-
-h1 {
-  font-size: 3rem;
-  font-weight: 900;
-  letter-spacing: -1px;
-  margin-bottom: 8px;
-  background: linear-gradient(to right, #fff, var(--accent));
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-.subtitle {
-  color: var(--text-dim);
-  font-size: 1.1rem;
-  max-width: 600px;
-  line-height: 1.4;
-}
-
-.clock {
-  font-family: 'Monaco', 'Courier New', monospace;
-  font-size: 1.8rem;
-  font-weight: bold;
-  color: var(--accent);
-  background: var(--accent-purple);
-  padding: 10px 24px;
-  border-radius: var(--radius-md);
-  box-shadow: 0 4px 20px rgba(98, 0, 238, 0.4);
-}
-
-/* Behavioral Trigger: Motivational Banner */
-.motivational-banner {
-  background: linear-gradient(90deg, var(--accent-purple), rgba(0, 229, 255, 0.2));
-  padding: 24px;
-  border-radius: var(--radius-lg);
-  margin-bottom: 40px;
-  text-align: center;
-  font-weight: 900;
-  font-size: 1.5rem;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  border: 1px solid rgba(0, 229, 255, 0.3);
-  animation: pulse-glow 2s infinite ease-in-out;
-  /* UX Rationale: Visual prominence and motion to drive immediate conversion/booking */
-}
-
-@keyframes pulse-glow {
-  0% { transform: scale(1); box-shadow: 0 0 0 rgba(0, 229, 255, 0); }
-  50% { transform: scale(1.02); box-shadow: 0 0 30px rgba(0, 229, 255, 0.3); }
-  100% { transform: scale(1); box-shadow: 0 0 0 rgba(0, 229, 255, 0); }
-}
-
-.date-nav {
-  display: flex;
-  gap: 16px;
-  overflow-x: auto;
-  padding-bottom: 20px;
-  margin-bottom: 40px;
-  scrollbar-width: none;
-}
-
-.date-item {
-  min-width: 100px;
-  background: var(--card-bg);
-  border-radius: var(--radius-md);
-  padding: 20px;
-  text-align: center;
-  cursor: pointer;
-  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-  border: 1px solid rgba(255,255,255,0.05);
-}
-
-.date-item.active {
-  background: var(--accent);
-  color: #000;
-  transform: translateY(-5px);
-  box-shadow: 0 10px 30px rgba(0, 229, 255, 0.3);
-}
-
-.slots-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
-  gap: 30px;
-}
-
-.slot-card {
-  background: var(--card-bg);
-  border-radius: var(--radius-lg);
-  padding: 30px;
-  border: 1px solid rgba(255,255,255,0.05);
-  transition: all 0.3s ease;
-}
-
-.slot-card:hover {
-  background: var(--surface);
-  border-color: rgba(255,255,255,0.1);
-  transform: scale(1.02);
-}
-
-.activity-name {
-  font-size: 1.8rem;
-  font-weight: 900;
-  margin-bottom: 4px;
-}
-
-.instructor {
-  color: var(--text-dim);
-  font-size: 1rem;
-  margin-bottom: 20px;
-}
-
-.occupancy-container {
-  margin: 24px 0;
-}
-
-.progress-bar {
-  height: 10px;
-  background: rgba(255,255,255,0.1);
-  border-radius: 5px;
-  overflow: hidden;
-}
-
-.progress-fill {
-  height: 100%;
-  transition: width 1s ease-out;
-}
-
-.reserve-btn {
-  width: 100%;
-  background: var(--accent-purple);
-  color: white;
-  border: none;
-  padding: 16px;
-  border-radius: var(--radius-md);
-  font-weight: bold;
-  font-size: 1.1rem;
-  cursor: pointer;
-  transition: background 0.3s;
-}
-
-.reserve-btn:hover {
-  background: var(--accent-soft);
-}
-
-.watermark {
-  position: fixed;
-  bottom: -100px;
-  right: -100px;
-  opacity: 0.05;
-  width: 600px;
-  pointer-events: none;
-}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0a0f">
+  <meta name="description" content="Reservá tu turno en tiempo real en Infinit Life Gym con Profe Nico & Esther.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Infinit Life">
+  <title>Reserva tu Lugar · Nina App</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="apple-touch-icon" href="logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 
-<img src="logo.png" class="watermark" alt="">
+  <!-- Toast notifications (reservas, errores y cupos liberados en vivo) -->
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
 
-<header>
-  <div class="branding">
-    <img src="logo.png" alt="Logo" class="logo">
-    <div>
-      <h1>Reserva tu Lugar</h1>
-      <p class="subtitle">Entrenamiento integral, para todas las edades, objetivos y necesidades de cada persona.</p>
-    </div>
-  </div>
-  <div class="clock" id="clock">00:00:00</div>
-</header>
-
-<div class="motivational-banner">
-  ¡Vamos a Entrenar hoy, Reserva tu lugar!
-</div>
-
-<div class="date-nav" id="date-nav"></div>
-
-<div class="slots-grid" id="slots-grid"></div>
-
-<script>
-const slotsData = {
-  capacity: 15,
-  instructors: ["PROFE NICO & ESTHER"],
-  schedule: {
-    1: { start: 14, end: 21 }, // Mon
-    2: { start: 16, end: 21 }, // Tue
-    3: { start: 14, end: 21 }, // Wed
-    4: { start: 16, end: 21 }, // Thu
-    5: { start: 14, end: 21 }  // Fri
-  }
-};
-
-let selectedDate = new Date();
-let bookings = JSON.parse(localStorage.getItem('gymBookings') || '{}');
-
-function updateClock() {
-  const now = new Date();
-  document.getElementById('clock').textContent = now.toLocaleTimeString();
-}
-setInterval(updateClock, 1000);
-updateClock();
-
-function generateDateNav() {
-  const container = document.getElementById('date-nav');
-  container.innerHTML = '';
-
-  for(let i = 0; i < 14; i++) {
-    const d = new Date();
-    d.setDate(d.getDate() + i);
-
-    const item = document.createElement('div');
-    item.className = `date-item ${d.toDateString() === selectedDate.toDateString() ? 'active' : ''}`;
-    item.innerHTML = `
-      <div style="font-size: 0.8rem; opacity: 0.7; text-transform: uppercase; margin-bottom: 4px;">${d.toLocaleDateString('es', {weekday: 'short'})}</div>
-      <div style="font-size: 1.5rem; font-weight: 900">${d.getDate()}</div>
-    `;
-    item.onclick = () => {
-      selectedDate = d;
-      generateDateNav();
-      renderSlots();
-    };
-    container.appendChild(item);
-  }
-}
-
-function renderSlots() {
-  const container = document.getElementById('slots-grid');
-  container.innerHTML = '';
-
-  const day = selectedDate.getDay();
-  const sched = slotsData.schedule[day];
-
-  if(!sched) {
-    container.innerHTML = '<div style="grid-column: 1/-1; text-align: center; padding: 100px; color: var(--text-dim); font-size: 1.5rem; font-weight: 900;">EL GIMNASIO PERMANECE CERRADO HOY</div>';
-    return;
-  }
-
-  const dateKey = selectedDate.toISOString().split('T')[0];
-
-  for(let h = sched.start; h < sched.end; h++) {
-    const slotKey = `${dateKey}-${h}`;
-    const slotBookings = bookings[slotKey] || [];
-    const occupancy = slotBookings.length;
-    const perc = (occupancy / slotsData.capacity) * 100;
-
-    // UX Rationale: Humanizing the slots with instructor names as the primary title.
-    const activity = slotsData.instructors[0];
-    const instructor = "Entrenamiento Integral";
-
-    let color = 'var(--success)';
-    if(perc > 80) color = 'var(--danger)';
-    else if(perc > 50) color = 'var(--warning)';
-
-    const card = document.createElement('div');
-    card.className = 'slot-card';
-    card.innerHTML = `
-      <div class="activity-name">${activity}</div>
-      <div class="instructor">${h}:00 · ${instructor}</div>
-
-      <div class="occupancy-container">
-        <div style="display: flex; justify-content: space-between; margin-bottom: 8px; font-weight: bold; font-size: 0.9rem;">
-           <span>Ocupación</span>
-           <span style="color: ${color}">${Math.round(perc)}%</span>
+  <!-- ===================================================================== -->
+  <!-- PANTALLA DE ACCESO (NOMBRE + TELÉFONO + PIN)                          -->
+  <!-- ===================================================================== -->
+  <section id="auth-screen" class="auth-screen hidden">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="logo-ring">
+          <img id="auth-logo-img" src="logo.png" alt="Logo del comercio">
         </div>
-        <div class="progress-bar">
-          <div class="progress-fill" style="width: ${perc}%; background: ${color}"></div>
+        <h1 id="auth-brand-name">NINA APP</h1>
+        <p id="auth-brand-subtitle">Reservá tu turno en segundos · Cupos en tiempo real</p>
+      </div>
+
+      <div class="segmented" role="tablist">
+        <button id="tab-login" class="segmented-btn active" type="button" role="tab" aria-selected="true">
+          Ya tengo cuenta
+        </button>
+        <button id="tab-register" class="segmented-btn" type="button" role="tab" aria-selected="false">
+          Soy nuevo
+        </button>
+      </div>
+
+      <div id="auth-error" class="auth-error hidden" role="alert"></div>
+
+      <form id="auth-form" novalidate>
+        <div id="field-name" class="field hidden">
+          <label for="input-name">Nombre y Apellido</label>
+          <input id="input-name" type="text" autocomplete="name" placeholder="Ej: Sofía Martínez" maxlength="50">
+        </div>
+
+        <div class="field">
+          <label for="input-phone">Teléfono (WhatsApp)</label>
+          <input id="input-phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="Ej: 1155667788" maxlength="20" required>
+          <div class="field-hint">Sin espacios ni guiones. Lo usamos solo para identificarte.</div>
+        </div>
+
+        <div class="field">
+          <label for="input-pin">PIN de acceso (4 números)</label>
+          <input id="input-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="••••" autocomplete="current-password" required>
+          <div class="field-hint">Elegí 4 números fáciles de recordar (ej: tu año o fecha).</div>
+        </div>
+
+        <button id="auth-submit-btn" class="btn-primary" type="submit">
+          Ingresar a reservar
+        </button>
+      </form>
+
+      <!-- Acceso rápido solo visible cuando Firebase aún no fue configurado -->
+      <div id="demo-auth-box" class="demo-box hidden">
+        <div class="demo-box-title">Modo Demo Local · Probá en 1 toque</div>
+        <div class="demo-actions">
+          <button id="btn-demo-member" class="btn-ghost" type="button">Entrar como Alumno</button>
+          <button id="btn-demo-admin" class="btn-ghost" type="button">Entrar como Profe</button>
+        </div>
+        <p class="demo-note">
+          Abrí otra pestaña para ver cómo se liberan los lugares al instante.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- APP PRINCIPAL                                                         -->
+  <!-- ===================================================================== -->
+  <div id="app-shell" class="app-shell hidden">
+    <header class="topbar">
+      <div class="topbar-brand">
+        <div class="topbar-logo">
+          <img id="topbar-logo-img" src="logo.png" alt="Logo">
+        </div>
+        <div class="topbar-title-group">
+          <div id="topbar-brand-name" class="topbar-title">NINA APP</div>
+          <div id="live-status" class="live-pill">
+            <span class="live-dot"></span>
+            <span id="live-status-text">En vivo</span>
+          </div>
         </div>
       </div>
 
-      <button class="reserve-btn">${perc >= 100 ? 'LISTA DE ESPERA' : 'RESERVAR LUGAR'}</button>
-    `;
+      <div class="topbar-right">
+        <div class="user-chip" title="Usuario actual">
+          <span id="topbar-user-name">Alumno</span>
+          <span id="topbar-role-tag" class="role-tag hidden">PROFE</span>
+        </div>
+        <button id="btn-logout" class="icon-btn" type="button" title="Cerrar sesión" aria-label="Cerrar sesión">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+            <polyline points="16 17 21 12 16 7"/>
+            <line x1="21" y1="12" x2="9" y2="12"/>
+          </svg>
+        </button>
+      </div>
+    </header>
 
-    container.appendChild(card);
-  }
-}
+    <!-- Banner de Modo Demo (desaparece automáticamente al pegar config de Firebase) -->
+    <div id="demo-banner" class="banner-strip banner-demo hidden">
+      <span><strong>Modo Demo Local:</strong> conectá Firebase en <code>firebase-config.js</code> para sincronizar entre celulares.</span>
+    </div>
 
-generateDateNav();
-renderSlots();
-</script>
+    <!-- Banner de instalación PWA (aparece en móviles/navegadores compatibles) -->
+    <div id="install-banner" class="banner-strip banner-install hidden">
+      <span>Instalá la app en tu pantalla de inicio para reservar más rápido.</span>
+      <button id="btn-install-pwa" class="btn-ghost" type="button">Instalar</button>
+    </div>
 
+    <main class="main-content">
+      <!-- VISTA 1: TURNOS EN TIEMPO REAL -->
+      <section id="view-slots">
+        <div class="hero-card">
+          <div>
+            <div id="hero-kicker" class="hero-kicker">ENTRENAMIENTO</div>
+            <h2 id="hero-title">¡Vamos a entrenar hoy!</h2>
+            <p id="hero-subtitle" class="hero-sub">Reservá tu lugar directo. Si te bajás, el cupo se libera en el momento.</p>
+          </div>
+          <div id="live-clock" class="clock-badge">00:00</div>
+        </div>
+
+        <div class="section-header">
+          <h3 class="section-title">Elegí el día</h3>
+          <span id="selected-date-label" class="section-meta"></span>
+        </div>
+
+        <div id="date-nav" class="date-nav" role="listbox" aria-label="Selector de fechas"></div>
+
+        <div class="section-header">
+          <h3 class="section-title">Horarios disponibles</h3>
+          <span id="capacity-meta" class="section-meta">Cupo máx. 15</span>
+        </div>
+
+        <div id="slots-grid" class="slots-grid"></div>
+      </section>
+
+      <!-- VISTA 2: MIS TURNOS -->
+      <section id="view-my-bookings" class="hidden">
+        <div class="section-header">
+          <h3 class="section-title">Mis próximos turnos</h3>
+          <span id="my-bookings-count" class="section-meta">0 reservados</span>
+        </div>
+        <div id="my-bookings-list" class="booking-list"></div>
+      </section>
+
+      <!-- VISTA 3: PANEL PROFESOR / ADMIN -->
+      <section id="view-admin" class="hidden">
+        <div class="section-header">
+          <h3 id="admin-panel-title" class="section-title">Panel Gestión</h3>
+          <span id="admin-date-label" class="section-meta"></span>
+        </div>
+
+        <div id="admin-date-nav" class="date-nav"></div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div id="kpi-booked" class="kpi-val">0</div>
+            <div class="kpi-label">Anotados</div>
+          </div>
+          <div class="kpi-card">
+            <div id="kpi-free" class="kpi-val">0</div>
+            <div class="kpi-label">Lugares libres</div>
+          </div>
+          <div class="kpi-card">
+            <div id="kpi-full" class="kpi-val">0</div>
+            <div class="kpi-label">Turnos llenos</div>
+          </div>
+        </div>
+
+        <div class="admin-toolbar">
+          <span class="section-meta">Tocá un turno para ver la lista de alumnos o editar cupos</span>
+          <button id="btn-toggle-day-closed" class="btn-ghost" type="button">Cerrar día (Feriado)</button>
+        </div>
+
+        <div id="admin-slots-list"></div>
+      </section>
+    </main>
+
+    <!-- BARRA DE NAVEGACIÓN INFERIOR -->
+    <nav class="bottom-nav" aria-label="Navegación principal">
+      <div class="bottom-nav-inner">
+        <button id="nav-slots" class="nav-item active" type="button">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="3"/>
+            <line x1="16" y1="2" x2="16" y2="6"/>
+            <line x1="8" y1="2" x2="8" y2="6"/>
+            <line x1="3" y1="10" x2="21" y2="10"/>
+          </svg>
+          <span>Turnos</span>
+        </button>
+
+        <button id="nav-my-bookings" class="nav-item" type="button">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+            <polyline points="22 4 12 14.01 9 11.01"/>
+          </svg>
+          <span>Mis Turnos</span>
+          <span id="nav-my-badge" class="nav-badge hidden">0</span>
+        </button>
+
+        <button id="nav-admin" class="nav-item hidden" type="button">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+            <circle cx="9" cy="7" r="4"/>
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+          </svg>
+          <span id="nav-admin-label">Gestión</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL DE CONFIRMACIÓN DE BAJA                                         -->
+  <!-- ===================================================================== -->
+  <div id="confirm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="confirm-title">¿Bajarte de este turno?</h3>
+        <button id="confirm-close" class="icon-btn" type="button" aria-label="Cerrar">✕</button>
+      </div>
+      <p id="confirm-text" class="modal-text">
+        Tu lugar se liberará en el momento para que otro compañero pueda entrenar.
+      </p>
+      <div class="modal-actions">
+        <button id="confirm-cancel-btn" class="btn-ghost" type="button">Mantener lugar</button>
+        <button id="confirm-ok-btn" class="btn-danger-outline" type="button">Sí, bajarme</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL ADMIN: DETALLE Y GESTIÓN DE UN TURNO                            -->
+  <!-- ===================================================================== -->
+  <div id="admin-slot-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div>
+          <h3 id="admin-modal-title">Turno 18:00</h3>
+          <div id="admin-modal-subtitle" class="section-meta"></div>
+        </div>
+        <button id="admin-modal-close" class="icon-btn" type="button" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div class="stepper-row">
+        <div>
+          <strong>Cupo máximo del turno</strong>
+          <div class="attendee-meta">Actualizable en vivo</div>
+        </div>
+        <div class="stepper-controls">
+          <button id="admin-cap-minus" class="stepper-btn" type="button" aria-label="Restar cupo">−</button>
+          <strong id="admin-cap-value" style="min-width: 28px; text-align: center; font-size: 1.15rem;">15</strong>
+          <button id="admin-cap-plus" class="stepper-btn" type="button" aria-label="Sumar cupo">+</button>
+        </div>
+      </div>
+
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <button id="admin-toggle-slot-closed" class="btn-ghost" type="button" style="flex: 1;">
+          Cerrar turno
+        </button>
+        <button id="admin-copy-wa" class="btn-ghost" type="button" style="flex: 1;">
+          Copiar lista
+        </button>
+      </div>
+
+      <div id="admin-attendees-container" class="attendee-list"></div>
+
+      <form id="admin-manual-form" class="manual-add-form">
+        <input id="admin-manual-name" type="text" placeholder="Agregar alumno manual..." maxlength="50" required>
+        <input id="admin-manual-phone" type="tel" inputmode="numeric" placeholder="Teléfono (opcional)" maxlength="20">
+        <button class="btn-primary" type="submit" style="padding: 10px 14px; width: auto;">+ Sumar</button>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
 </body>
 </html>
