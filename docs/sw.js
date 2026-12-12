@@ -1,4 +1,4 @@
-const CACHE_NAME = 'infinit-life-gym-v1';
+const CACHE_NAME = 'nina-app-v2';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -7,7 +7,7 @@ const SHELL_ASSETS = [
   './data-service.js',
   './firebase-config.js',
   './manifest.webmanifest',
-  './logo.png',
+  './nina-icon.svg',
 ];
 
 self.addEventListener('install', (event) => {
@@ -31,7 +31,6 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-  // Solo cachear assets propios (nunca llamadas de Firebase/Firestore)
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(

@@ -18,12 +18,13 @@ const state = {
   authMode: 'login', // 'login' | 'register'
   activeTab: 'slots', // 'slots' | 'my-bookings' | 'admin'
   selectedDate: getInitialSelectedDate(),
+  selectedPeriod: 'all', // 'all' | 'morning' | 'afternoon' | 'evening'
   daySlots: {}, // { [hour]: slotObj }
-  prevDayCounts: null, // para detectar bajas en tiempo real
-  justFreedHours: {}, // { [hour]: expiresTimestamp }
-  watchedSlots: new Set(), // slotIds con alerta de cupo liberado
+  prevDayCounts: null,
+  justFreedHours: {},
+  watchedSlots: new Set(),
   myBookings: [],
-  allUsers: {}, // solo admin
+  allUsers: {},
   busySlots: new Set(),
   adminModalHour: null,
   pendingConfirmAction: null,
@@ -94,6 +95,20 @@ function formatHourRange(hour) {
   return { start, end };
 }
 
+function formatScheduleSummary() {
+  const dayNames = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+  const entries = Object.entries(GYM_CONFIG.schedule || {}).map(
+    ([d, s]) => `${dayNames[Number(d)]} ${s.start}–${s.end} hs`
+  );
+  return entries.length ? entries.join(' · ') : 'Consultá los días disponibles.';
+}
+
+function getHourPeriod(hour) {
+  if (hour < 13) return 'morning';
+  if (hour < 18) return 'afternoon';
+  return 'evening';
+}
+
 function getSlotTimePhase(dateStr, hour) {
   const now = new Date();
   const todayStr = formatLocalDate(now);
@@ -126,7 +141,7 @@ function playFreeSpotChime() {
   }
 }
 
-function showToast(message, { type = 'info', duration = 4000, actionLabel, onAction } = {}) {
+function showToast(message, { type = 'info', duration = 3800, actionLabel, onAction } = {}) {
   const stack = $('toast-stack');
   const el = document.createElement('div');
   el.className = `toast toast-${type}`;
@@ -155,27 +170,16 @@ function showToast(message, { type = 'info', duration = 4000, actionLabel, onAct
   }, duration);
 }
 
-function formatScheduleSummary() {
-  const dayNames = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
-  const entries = Object.entries(GYM_CONFIG.schedule || {})
-    .map(([d, s]) => `${dayNames[Number(d)]} ${s.start}–${s.end} hs`);
-  return entries.length ? entries.join(' · ') : 'Consultá los días disponibles.';
-}
-
 function applyBranding() {
   document.title = `${GYM_CONFIG.tagline} · ${GYM_CONFIG.brandName}`;
   $('auth-brand-name').textContent = GYM_CONFIG.brandName;
   $('auth-brand-subtitle').textContent = GYM_CONFIG.subtitle;
   $('topbar-brand-name').textContent = GYM_CONFIG.brandName;
   $('topbar-role-tag').textContent = GYM_CONFIG.adminRoleLabel || 'ADMIN';
-  $('hero-kicker').textContent = GYM_CONFIG.instructors;
-  $('hero-title').textContent = GYM_CONFIG.heroTitle || '¡Vamos a entrenar hoy!';
-  $('hero-subtitle').textContent =
-    GYM_CONFIG.heroSubtitle || 'Reservá tu lugar directo. Si te bajás, el cupo se libera en el momento.';
   $('capacity-meta').textContent = `Cupo máx. ${GYM_CONFIG.defaultCapacity}`;
-  const adminLabel = GYM_CONFIG.adminTabLabel || 'Gestión';
+  const adminLabel = GYM_CONFIG.adminTabLabel || 'Panel';
   $('nav-admin-label').textContent = adminLabel;
-  $('admin-panel-title').textContent = `Panel ${adminLabel}`;
+  $('admin-panel-title').textContent = `${adminLabel} de gestión`;
   if (GYM_CONFIG.logoUrl) {
     $('auth-logo-img').src = GYM_CONFIG.logoUrl;
     $('topbar-logo-img').src = GYM_CONFIG.logoUrl;
@@ -194,7 +198,7 @@ function setAuthMode(mode) {
   $('tab-login').setAttribute('aria-selected', String(!isRegister));
   $('tab-register').setAttribute('aria-selected', String(isRegister));
   $('field-name').classList.toggle('hidden', !isRegister);
-  $('auth-submit-btn').textContent = isRegister ? 'Crear cuenta y entrar' : 'Ingresar a reservar';
+  $('auth-submit-btn').textContent = isRegister ? 'Crear cuenta y reservar' : 'Ingresar a reservar';
   $('auth-error').classList.add('hidden');
 }
 
@@ -220,10 +224,10 @@ async function handleAuthSubmit(ev) {
   try {
     if (state.authMode === 'register') {
       await state.service.register({ name, phone, pin });
-      showToast('¡Cuenta creada! Ya podés reservar tu lugar.', { type: 'success' });
+      showToast('¡Cuenta creada! Elegí tu horario.', { type: 'success' });
     } else {
       await state.service.login({ phone, pin });
-      showToast('¡Bienvenido de nuevo!', { type: 'success' });
+      showToast('¡Bienvenido!', { type: 'success' });
     }
     $('input-pin').value = '';
   } catch (err) {
@@ -265,7 +269,7 @@ function subscribeSelectedDate() {
         newCounts[h] = s ? Object.keys(s.attendees || {}).length : 0;
       });
 
-      // Detectar bajas en tiempo real para avisar al instante
+      // Detectar bajas en tiempo real y avisar al instante
       if (state.prevDayCounts) {
         hours.forEach((h) => {
           const prev = state.prevDayCounts[h] ?? 0;
@@ -286,7 +290,7 @@ function subscribeSelectedDate() {
               if ('Notification' in window && Notification.permission === 'granted') {
                 new Notification(`¡Se liberó un lugar en ${GYM_CONFIG.brandName}!`, {
                   body: `Turno ${start} (${formatShortDate(targetDate)}) ahora tiene ${free} lugar(es) libre(s).`,
-                  icon: GYM_CONFIG.logoUrl || 'logo.png',
+                  icon: GYM_CONFIG.logoUrl || 'nina-icon.svg',
                 });
               }
               showToast(`🔔 ¡Se liberó lugar a las ${start}! (${curr}/${cap})`, {
@@ -296,7 +300,7 @@ function subscribeSelectedDate() {
                 onAction: () => handleBookSlot(targetDate, h),
               });
             } else {
-              showToast(`⚡ ¡Se liberó 1 lugar en el turno de las ${start}! (${free} disp.)`, {
+              showToast(`⚡ ¡Se liberó 1 lugar a las ${start}! (${free} disp.)`, {
                 type: 'freed',
                 duration: 5000,
               });
@@ -335,7 +339,8 @@ function handleUserAuthenticated(user) {
   $('auth-screen').classList.add('hidden');
   $('app-shell').classList.remove('hidden');
 
-  $('topbar-user-name').textContent = user.name;
+  const firstName = String(user.name || 'Socio').trim().split(/\s+/)[0];
+  $('topbar-user-name').textContent = firstName;
   const isAdmin = user.role === 'admin';
   $('topbar-role-tag').classList.toggle('hidden', !isAdmin);
   $('nav-admin').classList.toggle('hidden', !isAdmin);
@@ -344,14 +349,12 @@ function handleUserAuthenticated(user) {
     switchTab('slots');
   }
 
-  // Suscribir a mis turnos en tiempo real
   unsubMyBookings = state.service.subscribeMyBookings(user.uid, (list) => {
     state.myBookings = list;
     renderMyBookings();
     renderDateNavs();
   });
 
-  // Si es profesor, suscribir a lista de usuarios para teléfonos/WhatsApp
   if (isAdmin) {
     unsubUsers = state.service.subscribeAllUsers((usersMap) => {
       state.allUsers = usersMap;
@@ -366,7 +369,7 @@ function handleUserAuthenticated(user) {
 }
 
 // ============================================================================
-// Navegación de pestañas y fechas
+// Navegación de pestañas, fechas y filtro de franja horaria
 // ============================================================================
 
 function switchTab(tab) {
@@ -379,6 +382,8 @@ function switchTab(tab) {
   $('nav-my-bookings').classList.toggle('active', tab === 'my-bookings');
   $('nav-admin').classList.toggle('active', tab === 'admin');
 
+  updateNextBookingBar();
+
   if (tab === 'admin') {
     renderDateNavs();
     renderAdminView();
@@ -389,8 +394,37 @@ function selectDate(dateStr) {
   if (state.selectedDate === dateStr) return;
   state.selectedDate = dateStr;
   state.justFreedHours = {};
+  state.selectedPeriod = 'all';
+  updatePeriodTabsUI();
   renderDateNavs();
   subscribeSelectedDate();
+}
+
+function setPeriod(period) {
+  state.selectedPeriod = period;
+  updatePeriodTabsUI();
+  renderSlots();
+}
+
+function updatePeriodTabsUI() {
+  const hours = getHoursForDate(state.selectedDate);
+  const hasMorning = hours.some((h) => getHourPeriod(h) === 'morning');
+  const hasAfternoon = hours.some((h) => getHourPeriod(h) === 'afternoon');
+  const hasEvening = hours.some((h) => getHourPeriod(h) === 'evening');
+
+  const tabsEl = $('period-tabs');
+  tabsEl.classList.toggle('hidden', hours.length <= 5);
+
+  tabsEl.querySelectorAll('.period-chip').forEach((chip) => {
+    const p = chip.dataset.period;
+    const available =
+      p === 'all' ||
+      (p === 'morning' && hasMorning) ||
+      (p === 'afternoon' && hasAfternoon) ||
+      (p === 'evening' && hasEvening);
+    chip.classList.toggle('hidden', !available);
+    chip.classList.toggle('active', p === state.selectedPeriod);
+  });
 }
 
 function renderDateNavs() {
@@ -416,32 +450,35 @@ function renderDateNavs() {
       btn.className = `date-pill${isActive ? ' active' : ''}${!isOpen ? ' closed-day' : ''}`;
       btn.setAttribute('aria-selected', String(isActive));
 
-      const dayLabel = i === 0 ? 'HOY' : d.toLocaleDateString('es-AR', { weekday: 'short' }).replace('.', '');
+      const dayLabel =
+        i === 0 ? 'HOY' : d.toLocaleDateString('es-AR', { weekday: 'short' }).replace('.', '');
       btn.innerHTML = `
         <div class="day-name">${escapeHtml(dayLabel)}</div>
         <div class="day-num">${d.getDate()}</div>
-        ${hasMyBooking ? '<div class="day-dot" title="Tenés un turno"></div>' : '<div style="height: 9px;"></div>'}
+        ${hasMyBooking ? '<div class="day-dot" title="Tenés un turno"></div>' : '<div style="height: 8px;"></div>'}
       `;
       btn.onclick = () => selectDate(dateStr);
       container.appendChild(btn);
     }
   });
+
+  updatePeriodTabsUI();
 }
 
 // ============================================================================
-// Render: Grilla de Turnos (Alumno)
+// Render: Grilla de Turnos (Mobile-First)
 // ============================================================================
 
 function renderSlots() {
   const container = $('slots-grid');
-  const hours = getHoursForDate(state.selectedDate);
+  const allHours = getHoursForDate(state.selectedDate);
 
-  if (hours.length === 0) {
+  if (allHours.length === 0) {
     container.innerHTML = `
       <div class="empty-state">
-        <h3>No hay turnos programados este día</h3>
+        <h3>Sin turnos programados este día</h3>
         <p>Horarios habituales: ${escapeHtml(formatScheduleSummary())}.</p>
-        <button id="btn-jump-next-open" class="btn-ghost" type="button">Ir al próximo día abierto</button>
+        <button id="btn-jump-next-open" class="btn-ghost" type="button">Ir al próximo día disponible</button>
       </div>
     `;
     const jumpBtn = $('btn-jump-next-open');
@@ -461,10 +498,33 @@ function renderSlots() {
     return;
   }
 
+  // Ocultar turnos pasados de hoy automáticamente (salvo si el usuario tiene reserva o todos pasaron)
+  const filteredByPeriod = allHours.filter(
+    (h) => state.selectedPeriod === 'all' || getHourPeriod(h) === state.selectedPeriod
+  );
+
+  const upcomingOrBooked = filteredByPeriod.filter((h) => {
+    const phase = getSlotTimePhase(state.selectedDate, h);
+    const slot = state.daySlots[h];
+    const isBooked = Boolean(slot?.attendees?.[state.user?.uid]);
+    return phase !== 'past' || isBooked;
+  });
+
+  const hoursToRender = upcomingOrBooked.length > 0 ? upcomingOrBooked : filteredByPeriod;
   const nowTs = Date.now();
   container.innerHTML = '';
 
-  hours.forEach((hour) => {
+  if (hoursToRender.length === 0) {
+    container.innerHTML = `
+      <div class="empty-state">
+        <h3>No hay horarios en esta franja</h3>
+        <p>Probá tocando "Todos" para ver todos los turnos del día.</p>
+      </div>
+    `;
+    return;
+  }
+
+  hoursToRender.forEach((hour) => {
     const slot = state.daySlots[hour] || {
       slotId: makeSlotId(state.selectedDate, hour),
       date: state.selectedDate,
@@ -493,18 +553,19 @@ function renderSlots() {
     const { start, end } = formatHourRange(hour);
 
     let barColor = 'var(--success)';
-    if (isFull) barColor = 'var(--danger)';
+    if (isBooked) barColor = 'var(--cyan)';
+    else if (isFull) barColor = 'var(--danger)';
     else if (perc >= 75) barColor = 'var(--warning)';
 
-    let badgeHtml = `<span class="status-badge badge-open">${remaining} libres</span>`;
+    let badgeHtml = `<span class="status-badge badge-open">${remaining} ${remaining === 1 ? 'lugar' : 'lugares'}</span>`;
     if (isClosed) {
       badgeHtml = `<span class="status-badge badge-muted">Cerrado</span>`;
     } else if (isPast) {
       badgeHtml = `<span class="status-badge badge-muted">Finalizado</span>`;
     } else if (isBooked) {
-      badgeHtml = `<span class="status-badge badge-booked">✓ Tu lugar</span>`;
+      badgeHtml = `<span class="status-badge badge-booked">✓ Tu turno</span>`;
     } else if (isJustFreed) {
-      badgeHtml = `<span class="status-badge badge-freed">⚡ ¡Lugar liberado!</span>`;
+      badgeHtml = `<span class="status-badge badge-freed">⚡ ¡Se liberó!</span>`;
     } else if (isFull) {
       badgeHtml = `<span class="status-badge badge-full">Completo</span>`;
     } else if (remaining <= 3) {
@@ -523,32 +584,19 @@ function renderSlots() {
       .join(' ');
 
     card.innerHTML = `
-      <div class="slot-top">
-        <div>
-          <div class="slot-time">${start} <small>a ${end} hs</small></div>
-          <div class="slot-instructor">${escapeHtml(GYM_CONFIG.instructors)} · ${escapeHtml(GYM_CONFIG.activityLabel)}</div>
+      <div class="slot-head">
+        <div class="slot-time-block">
+          <span class="slot-time">${start}</span>
+          <span class="slot-range">${phase === 'ongoing' ? 'En curso' : `a ${end} hs`}</span>
         </div>
-        ${badgeHtml}
+        <div class="slot-right-meta">
+          <span class="slot-fraction">${count}/${capacity}</span>
+          ${badgeHtml}
+        </div>
       </div>
 
-      <div>
-        <div class="occupancy-row">
-          <span class="occupancy-count">${count} / ${capacity} anotados</span>
-          <span class="occupancy-free">${
-            isClosed
-              ? 'Turno cerrado'
-              : isPast
-              ? 'Ya pasó'
-              : phase === 'ongoing'
-              ? 'En curso ahora'
-              : isFull
-              ? 'Sin lugares'
-              : `${remaining} ${remaining === 1 ? 'lugar disponible' : 'lugares disponibles'}`
-          }</span>
-        </div>
-        <div class="progress-track">
-          <div class="progress-fill" style="width: ${perc}%; background: ${barColor};"></div>
-        </div>
+      <div class="progress-track">
+        <div class="progress-fill" style="width: ${perc}%; background: ${barColor};"></div>
       </div>
 
       <div class="slot-actions"></div>
@@ -565,19 +613,23 @@ function renderSlots() {
       disabledBtn.textContent = isClosed ? 'Turno suspendido' : 'Turno finalizado';
       actionsEl.appendChild(disabledBtn);
     } else if (isBooked) {
+      const row = document.createElement('div');
+      row.className = 'booked-row';
+      row.innerHTML = `<span class="booked-confirm-text">✓ Lugar confirmado</span>`;
       const cancelBtn = document.createElement('button');
       cancelBtn.type = 'button';
-      cancelBtn.className = 'btn-danger-outline';
+      cancelBtn.className = 'btn-cancel-compact';
       cancelBtn.disabled = isBusy;
-      cancelBtn.textContent = isBusy ? 'Liberando lugar...' : 'Bajarme del turno';
+      cancelBtn.textContent = isBusy ? 'Liberando...' : 'Bajarme';
       cancelBtn.onclick = () => askCancelConfirmation(state.selectedDate, hour);
-      actionsEl.appendChild(cancelBtn);
+      row.appendChild(cancelBtn);
+      actionsEl.appendChild(row);
     } else if (isFull) {
       const watchBtn = document.createElement('button');
       watchBtn.type = 'button';
       watchBtn.className = `btn-watch${isWatching ? ' watching' : ''}`;
       watchBtn.textContent = isWatching
-        ? '🔔 Te avisaremos apenas alguien se baje'
+        ? '🔔 Alerta activa · Te avisamos si alguien se baja'
         : '🔔 Avisarme si se libera un lugar';
       watchBtn.onclick = () => toggleWatchSlot(slot.slotId, start);
       actionsEl.appendChild(watchBtn);
@@ -590,7 +642,7 @@ function renderSlots() {
         ? 'Reservando...'
         : isJustFreed
         ? '¡Reservar lugar liberado!'
-        : 'Reservar mi lugar';
+        : 'Reservar lugar';
       bookBtn.onclick = () => handleBookSlot(state.selectedDate, hour);
       actionsEl.appendChild(bookBtn);
     }
@@ -614,7 +666,7 @@ async function handleBookSlot(date, hour) {
   try {
     await state.service.bookSlot({ date, hour, user: state.user });
     const { start } = formatHourRange(hour);
-    showToast(`✓ ¡Lugar reservado! ${formatShortDate(date)} a las ${start} hs`, {
+    showToast(`✓ ¡Reservado! ${formatShortDate(date)} a las ${start} hs`, {
       type: 'success',
     });
   } catch (err) {
@@ -628,14 +680,14 @@ async function handleBookSlot(date, hour) {
 function askCancelConfirmation(date, hour) {
   const { start } = formatHourRange(hour);
   $('confirm-title').textContent = `¿Bajarte del turno de las ${start}?`;
-  $('confirm-text').textContent = `Día ${formatLongDate(date)}. Apenas confirmes, tu lugar quedará libre en el momento para otro compañero.`;
+  $('confirm-text').textContent = `${formatLongDate(date)}. Apenas confirmes, tu lugar quedará libre en el momento para que otra persona pueda entrenar.`;
   state.pendingConfirmAction = async () => {
     const slotId = makeSlotId(date, hour);
     state.busySlots.add(slotId);
     renderSlots();
     try {
       await state.service.cancelSlot({ date, hour, uid: state.user.uid });
-      showToast(`Te bajaste del turno de las ${start}. ¡Cupo liberado al instante!`, {
+      showToast(`Te bajaste de las ${start}. ¡Cupo liberado en el momento!`, {
         type: 'info',
       });
     } catch (err) {
@@ -656,7 +708,7 @@ function closeConfirmModal() {
 async function toggleWatchSlot(slotId, startLabel) {
   if (state.watchedSlots.has(slotId)) {
     state.watchedSlots.delete(slotId);
-    showToast(`Alerta desactivada para el turno de las ${startLabel}.`);
+    showToast(`Alerta desactivada para las ${startLabel}.`);
   } else {
     state.watchedSlots.add(slotId);
     if ('Notification' in window && Notification.permission === 'default') {
@@ -670,16 +722,32 @@ async function toggleWatchSlot(slotId, startLabel) {
 }
 
 // ============================================================================
-// Render: Mis Turnos
+// Render: Mis Turnos & Barra Próximo Turno
 // ============================================================================
 
+function getUpcomingBookings() {
+  return state.myBookings.filter((b) => getSlotTimePhase(b.date, b.hour) !== 'past');
+}
+
+function updateNextBookingBar() {
+  const upcoming = getUpcomingBookings();
+  const bar = $('next-booking-bar');
+  const shouldShow = state.activeTab === 'slots' && upcoming.length > 0;
+  bar.classList.toggle('hidden', !shouldShow);
+  if (shouldShow) {
+    const next = upcoming[0];
+    const { start } = formatHourRange(next.hour);
+    $('next-booking-value').textContent = `${formatShortDate(next.date)} · ${start} hs`;
+  }
+}
+
 function renderMyBookings() {
-  const list = state.myBookings.filter(
-    (b) => getSlotTimePhase(b.date, b.hour) !== 'past'
-  );
+  const list = getUpcomingBookings();
   const badge = $('nav-my-badge');
   badge.textContent = String(list.length);
   badge.classList.toggle('hidden', list.length === 0);
+
+  updateNextBookingBar();
 
   $('my-bookings-count').textContent = `${list.length} ${
     list.length === 1 ? 'reservado' : 'reservados'
@@ -690,7 +758,7 @@ function renderMyBookings() {
     container.innerHTML = `
       <div class="empty-state">
         <h3>Todavía no reservaste turnos</h3>
-        <p>Elegí un horario disponible en la pestaña Turnos y asegurá tu lugar con un toque.</p>
+        <p>Elegí un horario disponible y asegurá tu lugar con un toque.</p>
         <button id="btn-go-slots" class="btn-primary" type="button" style="max-width: 240px; margin: 0 auto;">
           Ver horarios disponibles
         </button>
@@ -712,11 +780,9 @@ function renderMyBookings() {
       <div>
         <div class="my-booking-date">${escapeHtml(formatLongDate(slot.date))}</div>
         <div class="my-booking-time">${start} a ${end} hs</div>
-        <div class="my-booking-sub">${escapeHtml(GYM_CONFIG.instructors)} · ${count}/${cap} anotados</div>
+        <div class="my-booking-sub">${count}/${cap} anotados</div>
       </div>
-      <button class="btn-danger-outline" type="button" style="width: auto; padding: 10px 14px;">
-        Bajarme
-      </button>
+      <button class="btn-cancel-compact" type="button">Bajarme</button>
     `;
     card.querySelector('button').onclick = () =>
       askCancelConfirmation(slot.date, slot.hour);
@@ -725,7 +791,7 @@ function renderMyBookings() {
 }
 
 // ============================================================================
-// Render: Panel Profesor / Admin
+// Render: Panel Admin / Gestión
 // ============================================================================
 
 function renderAdminView() {
@@ -742,7 +808,7 @@ function renderAdminView() {
     container.innerHTML = `
       <div class="empty-state">
         <h3>Día sin horarios regulares</h3>
-        <p>Sábados y domingos el gimnasio permanece cerrado.</p>
+        <p>No hay turnos configurados para este día de la semana.</p>
       </div>
     `;
     return;
@@ -780,10 +846,10 @@ function renderAdminView() {
     const namesPreview =
       entries.length > 0
         ? entries
-            .slice(0, 4)
+            .slice(0, 3)
             .map(([, a]) => a.name)
-            .join(', ') + (entries.length > 4 ? ` y ${entries.length - 4} más` : '')
-        : 'Sin alumnos anotados aún';
+            .join(', ') + (entries.length > 3 ? ` +${entries.length - 3}` : '')
+        : 'Sin inscriptos aún';
 
     let pillClass = 'badge-open';
     let pillText = `${count}/${cap}`;
@@ -807,7 +873,7 @@ function renderAdminView() {
         </div>
         <div class="admin-slot-preview">${escapeHtml(namesPreview)}</div>
       </div>
-      <button class="btn-ghost" type="button">Gestionar</button>
+      <button class="btn-ghost" type="button">Ver</button>
     `;
     row.querySelector('button').onclick = () => openAdminSlotModal(hour);
     container.appendChild(row);
@@ -819,7 +885,7 @@ function renderAdminView() {
 
   const toggleDayBtn = $('btn-toggle-day-closed');
   toggleDayBtn.classList.remove('hidden');
-  toggleDayBtn.textContent = allClosed ? 'Reabrir este día' : 'Cerrar día (Feriado)';
+  toggleDayBtn.textContent = allClosed ? 'Reabrir día' : 'Cerrar día';
   toggleDayBtn.onclick = async () => {
     toggleDayBtn.disabled = true;
     try {
@@ -829,7 +895,7 @@ function renderAdminView() {
         closed: !allClosed,
       });
       showToast(
-        allClosed ? 'Día reabierto para reservas.' : 'Día cerrado (Feriado) en tiempo real.',
+        allClosed ? 'Día reabierto para reservas.' : 'Día cerrado en tiempo real.',
         { type: 'success' }
       );
     } catch (err) {
@@ -868,7 +934,7 @@ function renderAdminSlotModal(hour) {
   );
 
   $('admin-modal-title').textContent = `Turno ${start} a ${end} hs`;
-  $('admin-modal-subtitle').textContent = `${formatLongDate(state.selectedDate)} · ${entries.length}/${cap} anotados`;
+  $('admin-modal-subtitle').textContent = `${formatLongDate(state.selectedDate)} · ${entries.length}/${cap}`;
   $('admin-cap-value').textContent = String(cap);
   $('admin-toggle-slot-closed').textContent = slot.closed ? 'Reabrir turno' : 'Cerrar turno';
 
@@ -914,7 +980,7 @@ function renderAdminSlotModal(hour) {
 
   const listEl = $('admin-attendees-container');
   if (entries.length === 0) {
-    listEl.innerHTML = `<div class="attendee-meta" style="text-align: center; padding: 16px;">Todavía no hay alumnos anotados en este horario.</div>`;
+    listEl.innerHTML = `<div class="attendee-meta" style="text-align: center; padding: 16px;">Todavía no hay inscriptos en este horario.</div>`;
     return;
   }
 
@@ -936,7 +1002,7 @@ function renderAdminSlotModal(hour) {
         <span class="attendee-num">${idx + 1}</span>
         <div style="min-width: 0;">
           <div class="attendee-name">${escapeHtml(attendee.name)}</div>
-          <div class="attendee-meta">${phone ? escapeHtml(phone) : 'Sin tel.'}${timeStr ? ` · Anotado ${timeStr}` : ''}${attendee.manual ? ' · Manual' : ''}</div>
+          <div class="attendee-meta">${phone ? escapeHtml(phone) : 'Sin tel.'}${timeStr ? ` · ${timeStr}` : ''}${attendee.manual ? ' · Manual' : ''}</div>
         </div>
       </div>
       <div class="attendee-actions">
@@ -951,9 +1017,9 @@ function renderAdminSlotModal(hour) {
           hour,
           attendeeKey: key,
         });
-        showToast(`${attendee.name} quitado del turno. Cupo liberado.`, { type: 'info' });
+        showToast(`${attendee.name} quitado. Cupo liberado.`, { type: 'info' });
       } catch (err) {
-        showToast(err.message || 'No se pudo quitar al alumno.', { type: 'error' });
+        showToast(err.message || 'No se pudo quitar del turno.', { type: 'error' });
       }
     };
     listEl.appendChild(item);
@@ -961,20 +1027,8 @@ function renderAdminSlotModal(hour) {
 }
 
 // ============================================================================
-// Reloj, PWA Install & Bootstrap
+// PWA Install & Bootstrap
 // ============================================================================
-
-function startClock() {
-  const tick = () => {
-    const now = new Date();
-    $('live-clock').textContent = now.toLocaleTimeString('es-AR', {
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  };
-  tick();
-  setInterval(tick, 15000);
-}
 
 function setupPWA() {
   if ('serviceWorker' in navigator) {
@@ -1009,9 +1063,14 @@ function bindEvents() {
     showToast('Sesión cerrada.');
   };
 
+  $('next-booking-bar').onclick = () => switchTab('my-bookings');
   $('nav-slots').onclick = () => switchTab('slots');
   $('nav-my-bookings').onclick = () => switchTab('my-bookings');
   $('nav-admin').onclick = () => switchTab('admin');
+
+  $('period-tabs').querySelectorAll('.period-chip').forEach((chip) => {
+    chip.onclick = () => setPeriod(chip.dataset.period);
+  });
 
   $('confirm-close').onclick = closeConfirmModal;
   $('confirm-cancel-btn').onclick = closeConfirmModal;
@@ -1043,9 +1102,9 @@ function bindEvents() {
       });
       nameInput.value = '';
       phoneInput.value = '';
-      showToast('Alumno agregado al turno.', { type: 'success' });
+      showToast('Persona sumada al turno.', { type: 'success' });
     } catch (err) {
-      showToast(err.message || 'No se pudo agregar.', { type: 'error' });
+      showToast(err.message || 'No se pudo sumar.', { type: 'error' });
     }
   };
 }
@@ -1053,7 +1112,6 @@ function bindEvents() {
 async function bootstrap() {
   applyBranding();
   bindEvents();
-  startClock();
   setupPWA();
 
   state.service = await initDataService();

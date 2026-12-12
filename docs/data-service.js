@@ -290,7 +290,7 @@ async function createFirebaseService() {
         const current = snap.exists() ? snap.data() : defaultSlot(date, hour);
 
         if (current.closed) {
-          throw new Error('Este turno está cerrado por el profesor.');
+          throw new Error('Este turno está cerrado por el gimnasio.');
         }
         const attendees = { ...(current.attendees || {}) };
         if (attendees[user.uid]) {
@@ -440,7 +440,7 @@ function buildSeedState() {
   const users = {
     demo_profe: {
       uid: 'demo_profe',
-      name: 'Profe Nico',
+      name: 'Admin Demo',
       phone: '1100000000',
       pin: '1234',
       role: 'admin',
@@ -699,7 +699,7 @@ export function createDemoService() {
       const slotId = makeSlotId(date, hour);
       const current = state.slots[slotId] || defaultSlot(date, hour);
 
-      if (current.closed) throw new Error('Este turno está cerrado por el profesor.');
+      if (current.closed) throw new Error('Este turno está cerrado por el gimnasio.');
       if (current.attendees[user.uid]) throw new Error('Ya tenés un lugar reservado en este turno.');
       if (Object.keys(current.attendees).length >= current.capacity) {
         throw new Error('¡Justo se completó el cupo! Activá la alerta para enterarte si alguien se baja.');
