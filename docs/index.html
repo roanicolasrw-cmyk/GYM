@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=6">
+  <link rel="stylesheet" href="styles.css?v=7">
 </head>
 <body>
 
@@ -137,7 +137,21 @@
       <button id="btn-install-pwa" class="btn-ghost" type="button">Instalar</button>
     </div>
 
-    <!-- Acceso directo compacto al próximo turno reservado -->
+    <!-- Tarjeta destacada: ¡HOY SE ENTRENA! (solo aparece cuando tenés turno hoy) -->
+    <div id="today-reminder-card" class="today-reminder-card hidden">
+      <div class="today-reminder-top">
+        <span class="today-kicker">🔥 ¡Hoy se entrena!</span>
+        <span id="today-countdown" class="today-countdown">Hoy</span>
+      </div>
+      <div id="today-time-row" class="today-time-row">Hoy · 18:00 a 19:00 hs</div>
+      <div class="today-hint">¿Surgió un inconveniente? Podés bajarte solo hoy y liberar tu lugar al instante.</div>
+      <div class="today-actions">
+        <button id="btn-today-calendar" class="btn-ghost" type="button">📅 Recordarme</button>
+        <button id="btn-today-cancel" class="today-cancel-btn" type="button">No puedo ir hoy · Liberar lugar</button>
+      </div>
+    </div>
+
+    <!-- Acceso directo compacto al próximo turno reservado (cuando no es hoy) -->
     <button id="next-booking-bar" class="next-booking-bar hidden" type="button">
       <div class="next-booking-left">
         <span class="next-booking-check">✓</span>
@@ -249,6 +263,56 @@
   </div>
 
   <!-- ===================================================================== -->
+  <!-- BOTTOM SHEET: FIJAR TURNO (SEMANA O MES)                              -->
+  <!-- ===================================================================== -->
+  <div id="recurring-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div class="modal-header">
+        <div>
+          <h3 id="recurring-title">📌 Fijar turno habitual</h3>
+          <div id="recurring-subtitle" class="section-meta">Horario 18:00 a 19:00 hs</div>
+        </div>
+        <button id="recurring-close" class="icon-btn" type="button" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div class="field" style="margin-bottom: 10px;">
+        <label>Elegí qué días entrenás</label>
+        <div class="preset-row">
+          <button id="preset-lmv" class="preset-chip" type="button">Lun · Mié · Vie</button>
+          <button id="preset-mj" class="preset-chip" type="button">Mar · Jue</button>
+          <button id="preset-lv" class="preset-chip" type="button">Lun a Vie</button>
+          <button id="preset-ls" class="preset-chip" type="button">Lun a Sáb</button>
+        </div>
+        <div id="recurring-weekdays" class="weekday-grid">
+          <button class="weekday-btn" data-day="1" type="button">Lun</button>
+          <button class="weekday-btn" data-day="2" type="button">Mar</button>
+          <button class="weekday-btn" data-day="3" type="button">Mié</button>
+          <button class="weekday-btn" data-day="4" type="button">Jue</button>
+          <button class="weekday-btn" data-day="5" type="button">Vie</button>
+          <button class="weekday-btn" data-day="6" type="button">Sáb</button>
+        </div>
+      </div>
+
+      <div class="field" style="margin-bottom: 12px;">
+        <label>¿Por cuánto tiempo querés fijarlo?</label>
+        <div class="segmented" style="margin-bottom: 0;">
+          <button id="dur-week" class="segmented-btn active" type="button">Esta semana (7 días)</button>
+          <button id="dur-month" class="segmented-btn" type="button">Todo el mes (30 días)</button>
+        </div>
+      </div>
+
+      <div id="recurring-preview" class="recurring-preview">
+        Se reservarán tus turnos seleccionados. Si algún día no podés ir, te bajás solo ese día en 1 toque.
+      </div>
+
+      <button id="btn-confirm-recurring" class="btn-primary btn-cyan" type="button">
+        Fijar mis turnos
+      </button>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
   <!-- BOTTOM SHEET: CONFIRMACIÓN DE BAJA                                    -->
   <!-- ===================================================================== -->
   <div id="confirm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
@@ -344,6 +408,6 @@
     </div>
   </div>
 
-  <script type="module" src="app.js?v=6"></script></script>
+  <script type="module" src="app.js?v=7"></script></script>
 </body>
 </html>

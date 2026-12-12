@@ -21,7 +21,7 @@ export const BUSINESS_PRESETS = {
     adminTabLabel: 'Panel',
     logoUrl: 'nina-logo.png',
     defaultCapacity: 15,
-    maxDaysAhead: 14,
+    maxDaysAhead: 31,
     // 0 = Domingo, 1 = Lunes, ..., 6 = Sábado
     schedule: {
       1: { start: 8, end: 21 }, // Lunes 08:00 a 21:00

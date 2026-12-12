@@ -1,6 +1,7 @@
 import { GYM_CONFIG } from './firebase-config.js';
 import {
   formatLocalDate,
+  generateRecurringDates,
   getHoursForDate,
   getTodayLocalStr,
   initDataService,
@@ -28,6 +29,10 @@ const state = {
   allUsers: {},
   busySlots: new Set(),
   adminModalHour: null,
+  recurringHour: null,
+  recurringWeekdays: new Set([1, 3, 5]),
+  recurringDaysCount: 7,
+  todayReminderNotifiedKey: null,
   pendingConfirmAction: null,
   deferredInstallPrompt: null,
 };
@@ -631,13 +636,27 @@ function renderSlots() {
       const row = document.createElement('div');
       row.className = 'booked-row';
       row.innerHTML = `<span class="booked-confirm-text">✓ Lugar confirmado</span>`;
+      const rightBtns = document.createElement('div');
+      rightBtns.style.display = 'flex';
+      rightBtns.style.gap = '6px';
+
+      const pinBtn = document.createElement('button');
+      pinBtn.type = 'button';
+      pinBtn.className = 'btn-pin-compact';
+      pinBtn.textContent = '📌 Fijar';
+      pinBtn.title = 'Fijar este horario para la semana o el mes';
+      pinBtn.onclick = () => openRecurringModal(hour);
+
       const cancelBtn = document.createElement('button');
       cancelBtn.type = 'button';
       cancelBtn.className = 'btn-cancel-compact';
       cancelBtn.disabled = isBusy;
       cancelBtn.textContent = isBusy ? 'Liberando...' : 'Bajarme';
       cancelBtn.onclick = () => askCancelConfirmation(state.selectedDate, hour);
-      row.appendChild(cancelBtn);
+
+      rightBtns.appendChild(pinBtn);
+      rightBtns.appendChild(cancelBtn);
+      row.appendChild(rightBtns);
       actionsEl.appendChild(row);
     } else if (isFull) {
       const watchBtn = document.createElement('button');
@@ -649,6 +668,9 @@ function renderSlots() {
       watchBtn.onclick = () => toggleWatchSlot(slot.slotId, start);
       actionsEl.appendChild(watchBtn);
     } else {
+      const split = document.createElement('div');
+      split.className = 'slot-actions-split';
+
       const bookBtn = document.createElement('button');
       bookBtn.type = 'button';
       bookBtn.className = `btn-primary${isJustFreed ? ' btn-cyan' : ''}`;
@@ -659,7 +681,18 @@ function renderSlots() {
         ? '¡Reservar lugar liberado!'
         : 'Reservar lugar';
       bookBtn.onclick = () => handleBookSlot(state.selectedDate, hour);
-      actionsEl.appendChild(bookBtn);
+
+      const pinBtn = document.createElement('button');
+      pinBtn.type = 'button';
+      pinBtn.className = 'btn-pin-slot';
+      pinBtn.disabled = isBusy;
+      pinBtn.textContent = '📌 Fijar';
+      pinBtn.title = 'Fijar este turno por semana o mes';
+      pinBtn.onclick = () => openRecurringModal(hour);
+
+      split.appendChild(bookBtn);
+      split.appendChild(pinBtn);
+      actionsEl.appendChild(split);
     }
 
     container.appendChild(card);
@@ -694,8 +727,15 @@ async function handleBookSlot(date, hour) {
 
 function askCancelConfirmation(date, hour) {
   const { start } = formatHourRange(hour);
-  $('confirm-title').textContent = `¿Bajarte del turno de las ${start}?`;
-  $('confirm-text').textContent = `${formatLongDate(date)}. Apenas confirmes, tu lugar quedará libre en el momento para que otra persona pueda entrenar.`;
+  const isToday = date === getTodayLocalStr();
+  const hasMoreBookings = getUpcomingBookings().length > 1;
+  $('confirm-title').textContent = isToday
+    ? `¿Liberar solo tu turno de hoy (${start})?`
+    : `¿Bajarte solo del ${formatShortDate(date)} (${start})?`;
+  $('confirm-text').textContent = hasMoreBookings
+    ? `Solo se cancela el turno del ${formatLongDate(date)}. Tus demás días reservados o fijos siguen intactos y este lugar se libera al instante.`
+    : `${formatLongDate(date)}. Apenas confirmes, tu lugar quedará libre en el momento para que otra persona pueda entrenar.`;
+  $('confirm-ok-btn').textContent = isToday ? 'Sí, liberar hoy' : 'Sí, bajarme';
   state.pendingConfirmAction = async () => {
     const slotId = makeSlotId(date, hour);
     state.myRecentCancels[slotId] = Date.now() + 5000;
@@ -703,9 +743,12 @@ function askCancelConfirmation(date, hour) {
     renderSlots();
     try {
       await state.service.cancelSlot({ date, hour, uid: state.user.uid });
-      showToast(`Te bajaste de las ${start}. ¡Cupo liberado en el momento!`, {
-        type: 'info',
-      });
+      showToast(
+        isToday
+          ? `Liberaste tu lugar de hoy (${start}). ¡Gracias por avisar!`
+          : `Te bajaste de las ${start}. ¡Cupo liberado en el momento!`,
+        { type: 'info' }
+      );
     } catch (err) {
       showToast(err.message || 'No se pudo cancelar la reserva.', { type: 'error' });
     } finally {
@@ -714,6 +757,153 @@ function askCancelConfirmation(date, hour) {
     }
   };
   $('confirm-modal').classList.remove('hidden');
+}
+
+// ============================================================================
+// Fijar turno habitual (Semana / Mes) & Recordatorio .ics
+// ============================================================================
+
+function downloadCalendarReminder(dateStr, hour) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const pad = (n) => String(n).padStart(2, '0');
+  const startStr = `${y}${pad(m)}${pad(d)}T${pad(hour)}0000`;
+  const endStr = `${y}${pad(m)}${pad(d)}T${pad(hour + 1)}0000`;
+  const uid = `nina-${dateStr}-${hour}@nina.app`;
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Nina App//Turnos//ES',
+    'BEGIN:VEVENT',
+    `UID:${uid}`,
+    `DTSTART:${startStr}`,
+    `DTEND:${endStr}`,
+    `SUMMARY:🔥 ¡Hoy se entrena! (${GYM_CONFIG.brandName})`,
+    `DESCRIPTION:Turno reservado en ${GYM_CONFIG.brandName}. Si surge un inconveniente, entrá a la app para liberar tu lugar al instante.`,
+    'BEGIN:VALARM',
+    'TRIGGER:-PT60M',
+    'ACTION:DISPLAY',
+    'DESCRIPTION:¡En 1 hora se entrena! Si no podés ir, liberá tu lugar desde Nina App.',
+    'END:VALARM',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+
+  const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `entrenamiento-${dateStr}-${pad(hour)}h.ics`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast('📅 Recordatorio listo para guardar en tu calendario (avisa 1 h antes).', {
+    type: 'success',
+  });
+}
+
+function getRecurringPreviewDates() {
+  if (state.recurringHour === null) return [];
+  const rawDates = generateRecurringDates({
+    weekdays: [...state.recurringWeekdays],
+    daysCount: state.recurringDaysCount,
+    startDateStr: getTodayLocalStr(),
+  });
+  return rawDates.filter((d) => {
+    const hours = getHoursForDate(d);
+    if (!hours.includes(state.recurringHour)) return false;
+    return getSlotTimePhase(d, state.recurringHour) !== 'past';
+  });
+}
+
+function renderRecurringModalUI() {
+  const hour = state.recurringHour;
+  if (hour === null) return;
+  const { start, end } = formatHourRange(hour);
+  $('recurring-subtitle').textContent = `Horario fijo: ${start} a ${end} hs`;
+
+  $('recurring-weekdays').querySelectorAll('.weekday-btn').forEach((btn) => {
+    const day = Number(btn.dataset.day);
+    const sched = GYM_CONFIG.schedule[day];
+    const hourOpenOnDay = Boolean(sched && hour >= sched.start && hour < sched.end);
+    btn.disabled = !hourOpenOnDay;
+    if (!hourOpenOnDay) state.recurringWeekdays.delete(day);
+    btn.classList.toggle('selected', state.recurringWeekdays.has(day));
+  });
+
+  $('dur-week').classList.toggle('active', state.recurringDaysCount === 7);
+  $('dur-month').classList.toggle('active', state.recurringDaysCount === 30);
+
+  const dates = getRecurringPreviewDates();
+  const confirmBtn = $('btn-confirm-recurring');
+  confirmBtn.disabled = dates.length === 0;
+
+  if (dates.length === 0) {
+    $('recurring-preview').innerHTML = 'Seleccioná al menos un día habilitado para fijar tu horario.';
+    confirmBtn.textContent = 'Elegí tus días';
+    return;
+  }
+
+  const first = formatShortDate(dates[0]);
+  const last = formatShortDate(dates[dates.length - 1]);
+  $('recurring-preview').innerHTML = `
+    Se fijarán <strong>${dates.length} ${dates.length === 1 ? 'turno' : 'turnos'}</strong> a las <strong>${start} hs</strong> (${escapeHtml(first)} al ${escapeHtml(last)}).
+    <br><span style="font-size: 0.78rem;">Si un día te surge un inconveniente, te bajás <strong>solo de ese día</strong> en 1 toque.</span>
+  `;
+  confirmBtn.textContent = `📌 Fijar ${dates.length} ${dates.length === 1 ? 'turno' : 'turnos'}`;
+}
+
+function openRecurringModal(hour) {
+  state.recurringHour = hour;
+  const currentDay = parseLocalDate(state.selectedDate).getDay();
+  state.recurringWeekdays = new Set(currentDay >= 1 && currentDay <= 6 ? [currentDay] : [1, 3, 5]);
+  state.recurringDaysCount = 30; // Default mes para mostrar valor inmediato
+  renderRecurringModalUI();
+  $('recurring-modal').classList.remove('hidden');
+}
+
+function closeRecurringModal() {
+  state.recurringHour = null;
+  $('recurring-modal').classList.add('hidden');
+}
+
+async function confirmRecurringBooking() {
+  if (!state.user || state.recurringHour === null) return;
+  const dates = getRecurringPreviewDates();
+  if (dates.length === 0) return;
+
+  const btn = $('btn-confirm-recurring');
+  btn.disabled = true;
+  btn.textContent = 'Fijando turnos...';
+
+  const hour = state.recurringHour;
+  try {
+    const res = await state.service.bookMultipleSlots({
+      dates,
+      hour,
+      user: state.user,
+    });
+    closeRecurringModal();
+    const { start } = formatHourRange(hour);
+    const parts = [];
+    if (res.booked.length > 0) {
+      parts.push(`📌 Fijaste ${res.booked.length} ${res.booked.length === 1 ? 'turno' : 'turnos'} a las ${start} hs`);
+    }
+    if (res.alreadyBooked.length > 0) {
+      parts.push(`${res.alreadyBooked.length} ya reservados`);
+    }
+    if (res.failed.length > 0) {
+      parts.push(`${res.failed.length} sin cupo`);
+    }
+    showToast(parts.join(' · ') || 'No se agregaron turnos nuevos.', {
+      type: res.booked.length > 0 ? 'success' : 'info',
+      duration: 5500,
+    });
+  } catch (err) {
+    showToast(err.message || 'No se pudieron fijar los turnos.', { type: 'error' });
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 function closeConfirmModal() {
@@ -745,15 +935,55 @@ function getUpcomingBookings() {
   return state.myBookings.filter((b) => getSlotTimePhase(b.date, b.hour) !== 'past');
 }
 
+function formatCountdownForToday(hour) {
+  const now = new Date();
+  const target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour, 0, 0);
+  const diffMin = Math.round((target.getTime() - now.getTime()) / 60000);
+  if (diffMin <= 0) return 'En curso ahora';
+  if (diffMin < 60) return `Empieza en ${diffMin} min`;
+  const h = Math.floor(diffMin / 60);
+  const m = diffMin % 60;
+  return m > 0 ? `Faltan ${h}h ${m}m` : `Faltan ${h}h`;
+}
+
 function updateNextBookingBar() {
   const upcoming = getUpcomingBookings();
-  const bar = $('next-booking-bar');
-  const shouldShow = state.activeTab === 'slots' && upcoming.length > 0;
-  bar.classList.toggle('hidden', !shouldShow);
-  if (shouldShow) {
+  const todayStr = getTodayLocalStr();
+  const todaySlot = upcoming.find((b) => b.date === todayStr);
+
+  const todayCard = $('today-reminder-card');
+  const nextBar = $('next-booking-bar');
+  const onSlotsTab = state.activeTab === 'slots';
+
+  if (onSlotsTab && todaySlot) {
+    const { start, end } = formatHourRange(todaySlot.hour);
+    $('today-time-row').textContent = `Hoy · ${start} a ${end} hs`;
+    $('today-countdown').textContent = formatCountdownForToday(todaySlot.hour);
+    $('btn-today-calendar').onclick = () =>
+      downloadCalendarReminder(todaySlot.date, todaySlot.hour);
+    $('btn-today-cancel').onclick = () =>
+      askCancelConfirmation(todaySlot.date, todaySlot.hour);
+    todayCard.classList.remove('hidden');
+    nextBar.classList.add('hidden');
+
+    const notifyKey = `${todaySlot.date}_${todaySlot.hour}`;
+    if (state.todayReminderNotifiedKey !== notifyKey) {
+      state.todayReminderNotifiedKey = notifyKey;
+      showToast(`🔥 ¡Hoy se entrena a las ${start} hs! Si surge algo, liberá tu lugar en 1 toque.`, {
+        type: 'freed',
+        duration: 5500,
+      });
+    }
+    return;
+  }
+
+  todayCard.classList.add('hidden');
+  const shouldShowNext = onSlotsTab && upcoming.length > 0;
+  nextBar.classList.toggle('hidden', !shouldShowNext);
+  if (shouldShowNext) {
     const next = upcoming[0];
     const { start } = formatHourRange(next.hour);
-    $('next-booking-value').textContent = `${formatShortDate(next.date)} · ${start} hs`;
+    $('next-booking-value').textContent = `${formatShortDate(next.date)} · ${start} hs (${upcoming.length} ${upcoming.length === 1 ? 'turno' : 'turnos'})`;
   }
 }
 
@@ -785,22 +1015,29 @@ function renderMyBookings() {
   }
 
   container.innerHTML = '';
+  const todayStr = getTodayLocalStr();
   list.forEach((slot) => {
     const { start, end } = formatHourRange(slot.hour);
     const count = Object.keys(slot.attendees || {}).length;
     const cap = slot.capacity || GYM_CONFIG.defaultCapacity;
+    const isToday = slot.date === todayStr;
 
     const card = document.createElement('div');
     card.className = 'my-booking-card';
     card.innerHTML = `
       <div>
-        <div class="my-booking-date">${escapeHtml(formatLongDate(slot.date))}</div>
+        <div class="my-booking-date">${isToday ? '🔥 HOY · ' : ''}${escapeHtml(formatLongDate(slot.date))}</div>
         <div class="my-booking-time">${start} a ${end} hs</div>
         <div class="my-booking-sub">${count}/${cap} anotados</div>
       </div>
-      <button class="btn-cancel-compact" type="button">Bajarme</button>
+      <div style="display: flex; gap: 6px; align-items: center;">
+        <button class="btn-pin-compact" data-action="cal" type="button" title="Agregar recordatorio al calendario">📅</button>
+        <button class="btn-cancel-compact" data-action="cancel" type="button">${isToday ? 'Liberar hoy' : 'Bajarme'}</button>
+      </div>
     `;
-    card.querySelector('button').onclick = () =>
+    card.querySelector('[data-action="cal"]').onclick = () =>
+      downloadCalendarReminder(slot.date, slot.hour);
+    card.querySelector('[data-action="cancel"]').onclick = () =>
       askCancelConfirmation(slot.date, slot.hour);
     container.appendChild(card);
   });
@@ -1127,6 +1364,44 @@ function bindEvents() {
   $('period-tabs').querySelectorAll('.period-chip').forEach((chip) => {
     chip.onclick = () => setPeriod(chip.dataset.period);
   });
+
+  $('recurring-close').onclick = closeRecurringModal;
+  $('recurring-modal').onclick = (ev) => {
+    if (ev.target === $('recurring-modal')) closeRecurringModal();
+  };
+  $('recurring-weekdays').querySelectorAll('.weekday-btn').forEach((btn) => {
+    btn.onclick = () => {
+      const d = Number(btn.dataset.day);
+      if (state.recurringWeekdays.has(d)) state.recurringWeekdays.delete(d);
+      else state.recurringWeekdays.add(d);
+      renderRecurringModalUI();
+    };
+  });
+  $('preset-lmv').onclick = () => {
+    state.recurringWeekdays = new Set([1, 3, 5]);
+    renderRecurringModalUI();
+  };
+  $('preset-mj').onclick = () => {
+    state.recurringWeekdays = new Set([2, 4]);
+    renderRecurringModalUI();
+  };
+  $('preset-lv').onclick = () => {
+    state.recurringWeekdays = new Set([1, 2, 3, 4, 5]);
+    renderRecurringModalUI();
+  };
+  $('preset-ls').onclick = () => {
+    state.recurringWeekdays = new Set([1, 2, 3, 4, 5, 6]);
+    renderRecurringModalUI();
+  };
+  $('dur-week').onclick = () => {
+    state.recurringDaysCount = 7;
+    renderRecurringModalUI();
+  };
+  $('dur-month').onclick = () => {
+    state.recurringDaysCount = 30;
+    renderRecurringModalUI();
+  };
+  $('btn-confirm-recurring').onclick = confirmRecurringBooking;
 
   $('confirm-close').onclick = closeConfirmModal;
   $('confirm-cancel-btn').onclick = closeConfirmModal;

@@ -528,6 +528,186 @@ button:disabled {
   color: var(--text);
 }
 
+.today-reminder-card {
+  margin: 12px 14px 0;
+  padding: 14px;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, rgba(109, 40, 217, 0.34), rgba(0, 229, 255, 0.16));
+  border: 1px solid rgba(0, 229, 255, 0.55);
+  box-shadow: 0 10px 28px rgba(0, 229, 255, 0.14);
+}
+
+.today-reminder-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.today-kicker {
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: var(--cyan);
+  text-transform: uppercase;
+}
+
+.today-countdown {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(9, 9, 14, 0.55);
+  border: 1px solid rgba(0, 229, 255, 0.35);
+  color: #fff;
+  white-space: nowrap;
+}
+
+.today-time-row {
+  font-size: 1.2rem;
+  font-weight: 900;
+  line-height: 1.2;
+}
+
+.today-hint {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin-top: 3px;
+}
+
+.today-actions {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.today-cancel-btn {
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(239, 68, 68, 0.18);
+  border: 1px solid rgba(239, 68, 68, 0.5);
+  color: #fecaca;
+  font-size: 0.82rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.today-cancel-btn:active {
+  transform: scale(0.97);
+}
+
+.slot-actions-split {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}
+
+.btn-pin-slot {
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: var(--radius-md);
+  background: rgba(0, 229, 255, 0.1);
+  border: 1px solid rgba(0, 229, 255, 0.35);
+  color: var(--cyan);
+  font-size: 0.84rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.btn-pin-slot:active {
+  transform: scale(0.96);
+}
+
+.btn-pin-compact {
+  min-height: 40px;
+  padding: 8px 11px;
+  border-radius: 12px;
+  background: rgba(0, 229, 255, 0.1);
+  border: 1px solid rgba(0, 229, 255, 0.35);
+  color: var(--cyan);
+  font-size: 0.8rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.preset-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.preset-chip {
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: var(--card);
+  border: 1px solid var(--border-strong);
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.preset-chip:hover {
+  color: var(--text);
+  border-color: var(--cyan);
+}
+
+.weekday-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.weekday-btn {
+  min-height: 44px;
+  border-radius: 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 800;
+  transition: all 0.15s ease;
+}
+
+.weekday-btn.selected {
+  background: var(--cyan);
+  border-color: var(--cyan);
+  color: #051318;
+  box-shadow: 0 4px 14px rgba(0, 229, 255, 0.25);
+}
+
+.weekday-btn:disabled {
+  opacity: 0.3;
+}
+
+.recurring-preview {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  margin-bottom: 14px;
+}
+
+.recurring-preview strong {
+  color: var(--cyan);
+}
+
 /* ==========================================================================
    NEXT BOOKING PILL (COMPACTO — SOLO SI EL USUARIO YA RESERVÓ)
    ========================================================================== */

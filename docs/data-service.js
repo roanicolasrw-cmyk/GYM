@@ -62,6 +62,23 @@ export function pinToPassword(pin) {
   return `${PIN_PASSWORD_PREFIX}${String(pin).trim()}`;
 }
 
+export function generateRecurringDates({ weekdays, daysCount, startDateStr }) {
+  const start = startDateStr ? parseLocalDate(startDateStr) : new Date();
+  const base = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+  const selectedDays = new Set(weekdays.map(Number));
+  const dates = [];
+  for (let i = 0; i < daysCount; i++) {
+    const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i);
+    const day = d.getDay();
+    if (!selectedDays.has(day)) continue;
+    const dateStr = formatLocalDate(d);
+    if (getHoursForDate(dateStr).length > 0) {
+      dates.push(dateStr);
+    }
+  }
+  return dates;
+}
+
 function defaultSlot(date, hour) {
   return {
     slotId: makeSlotId(date, hour),
@@ -346,6 +363,28 @@ async function createFirebaseService() {
           lastFreedAt: Math.trunc(Number(current.lastFreedAt || 0)),
         });
       });
+    },
+
+    async bookMultipleSlots({ dates, hour, user }) {
+      const results = { booked: [], alreadyBooked: [], failed: [] };
+      for (const date of dates) {
+        if (!getHoursForDate(date).includes(Number(hour))) {
+          results.failed.push({ date, reason: 'Horario no disponible ese día' });
+          continue;
+        }
+        try {
+          await this.bookSlot({ date, hour, user });
+          results.booked.push(date);
+        } catch (err) {
+          const msg = String(err?.message || '');
+          if (msg.includes('Ya tenés')) {
+            results.alreadyBooked.push(date);
+          } else {
+            results.failed.push({ date, reason: msg || 'Sin cupo' });
+          }
+        }
+      }
+      return results;
     },
 
     async cancelSlot({ date, hour, uid }) {
@@ -744,6 +783,28 @@ export function createDemoService() {
       current.attendeeIds = Object.keys(current.attendees);
       state.slots[slotId] = current;
       saveState(state);
+    },
+
+    async bookMultipleSlots({ dates, hour, user }) {
+      const results = { booked: [], alreadyBooked: [], failed: [] };
+      for (const date of dates) {
+        if (!getHoursForDate(date).includes(Number(hour))) {
+          results.failed.push({ date, reason: 'Horario no disponible ese día' });
+          continue;
+        }
+        try {
+          await this.bookSlot({ date, hour, user });
+          results.booked.push(date);
+        } catch (err) {
+          const msg = String(err?.message || '');
+          if (msg.includes('Ya tenés')) {
+            results.alreadyBooked.push(date);
+          } else {
+            results.failed.push({ date, reason: msg || 'Sin cupo' });
+          }
+        }
+      }
+      return results;
     },
 
     async cancelSlot({ date, hour, uid }) {
