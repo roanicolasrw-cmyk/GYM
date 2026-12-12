@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nina-app-v2';
+const CACHE_NAME = 'nina-app-v3';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -7,7 +7,7 @@ const SHELL_ASSETS = [
   './data-service.js',
   './firebase-config.js',
   './manifest.webmanifest',
-  './nina-icon.svg',
+  './nina-logo.png',
 ];
 
 self.addEventListener('install', (event) => {

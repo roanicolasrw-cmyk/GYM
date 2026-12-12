@@ -10,8 +10,8 @@
   <meta name="apple-mobile-web-app-title" content="Nina App">
   <title>Turnos en Tiempo Real · Nina App</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" type="image/svg+xml" href="nina-icon.svg">
-  <link rel="apple-touch-icon" href="nina-icon.svg">
+  <link rel="icon" type="image/png" href="nina-logo.png">
+  <link rel="apple-touch-icon" href="nina-logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
@@ -29,7 +29,7 @@
     <div class="auth-card">
       <div class="auth-brand">
         <div class="logo-badge">
-          <img id="auth-logo-img" src="nina-icon.svg" alt="Nina App">
+          <img id="auth-logo-img" src="nina-logo.png" alt="Nina Automatización & IA">
         </div>
         <h1 id="auth-brand-name">NINA APP</h1>
         <p id="auth-brand-subtitle">Reservá tu horario en 1 toque · Sin esperar respuestas</p>
@@ -90,7 +90,7 @@
     <header class="topbar">
       <div class="topbar-brand">
         <div class="topbar-logo">
-          <img id="topbar-logo-img" src="nina-icon.svg" alt="Logo">
+          <img id="topbar-logo-img" src="nina-logo.png" alt="Nina App">
         </div>
         <div class="topbar-title-group">
           <div id="topbar-brand-name" class="topbar-title">NINA APP</div>
@@ -102,10 +102,10 @@
       </div>
 
       <div class="topbar-right">
-        <div class="user-chip" title="Usuario actual">
+        <button id="btn-user-info" class="user-chip" type="button" title="Ver mi perfil y rol">
           <span id="topbar-user-name">Socio</span>
           <span id="topbar-role-tag" class="role-tag hidden">ADMIN</span>
-        </div>
+        </button>
         <button id="btn-logout" class="icon-btn" type="button" title="Cerrar sesión" aria-label="Cerrar sesión">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
@@ -300,6 +300,38 @@
         <input id="admin-manual-phone" type="tel" inputmode="numeric" placeholder="Teléfono (opcional)" maxlength="20">
         <button class="btn-primary" type="submit">+ Sumar al turno</button>
       </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- BOTTOM SHEET: MI PERFIL / AYUDA ADMIN                                 -->
+  <!-- ===================================================================== -->
+  <div id="user-info-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div class="modal-header">
+        <div>
+          <h3 id="profile-modal-name">Mi perfil</h3>
+          <div id="profile-modal-phone" class="section-meta"></div>
+        </div>
+        <button id="profile-modal-close" class="icon-btn" type="button" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="stepper-row">
+        <div>
+          <strong>Rol actual</strong>
+          <div id="profile-modal-biz" class="attendee-meta"></div>
+        </div>
+        <span id="profile-modal-role" class="status-badge badge-open">Socio</span>
+      </div>
+      <div id="profile-admin-hint" class="stepper-row" style="flex-direction: column; align-items: stretch; gap: 8px;">
+        <div>
+          <strong>¿Sos el dueño / administrador?</strong>
+          <div class="attendee-meta">En Firestore cambiá <code>role</code> a <code>"admin"</code> en esta ruta:</div>
+        </div>
+        <code id="profile-modal-path" style="font-size: 0.74rem; word-break: break-all; color: var(--cyan); background: var(--bg); padding: 8px 10px; border-radius: 8px;"></code>
+        <button id="btn-copy-user-path" class="btn-ghost" type="button">Copiar ruta de Firestore</button>
+      </div>
+      <button id="btn-profile-logout" class="btn-danger-outline" type="button">Cerrar sesión</button>
     </div>
   </div>
 

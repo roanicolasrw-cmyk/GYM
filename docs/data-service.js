@@ -127,7 +127,17 @@ async function createFirebaseService() {
 
     onAuthChange(cb) {
       let unsubProfile = null;
+      let missingDocTimer = null;
+
+      const clearPendingTimer = () => {
+        if (missingDocTimer) {
+          clearTimeout(missingDocTimer);
+          missingDocTimer = null;
+        }
+      };
+
       const unsubAuth = authMod.onAuthStateChanged(auth, (fbUser) => {
+        clearPendingTimer();
         if (unsubProfile) {
           unsubProfile();
           unsubProfile = null;
@@ -136,27 +146,40 @@ async function createFirebaseService() {
           cb(null);
           return;
         }
-        // Esperamos a que exista el documento del usuario en este comercio
-        // (evita race condition durante el registro inicial).
+        // Esperamos el perfil de este comercio. Si tras 2.5s no existe (ej. sesión
+        // vieja de otro businessId), cerramos sesión limpiamente para mostrar el login.
         unsubProfile = fsMod.onSnapshot(
           userDocRef(fbUser.uid),
           (snap) => {
-            if (!snap.exists()) return;
+            if (!snap.exists()) {
+              if (!missingDocTimer) {
+                missingDocTimer = setTimeout(async () => {
+                  missingDocTimer = null;
+                  await authMod.signOut(auth).catch(() => {});
+                  cb(null);
+                }, 2500);
+              }
+              return;
+            }
+            clearPendingTimer();
             const data = snap.data();
+            const normalizedRole = String(data.role || '').trim().toLowerCase();
             cb({
               uid: fbUser.uid,
-              name: data.name || fbUser.displayName || 'Alumno',
+              name: data.name || fbUser.displayName || 'Socio',
               phone: data.phone || '',
-              role: data.role === 'admin' ? 'admin' : 'member',
+              role: normalizedRole === 'admin' ? 'admin' : 'member',
             });
           },
           () => {
+            clearPendingTimer();
             cb(null);
           }
         );
       });
 
       return () => {
+        clearPendingTimer();
         if (unsubProfile) unsubProfile();
         unsubAuth();
       };

@@ -290,7 +290,7 @@ function subscribeSelectedDate() {
               if ('Notification' in window && Notification.permission === 'granted') {
                 new Notification(`¡Se liberó un lugar en ${GYM_CONFIG.brandName}!`, {
                   body: `Turno ${start} (${formatShortDate(targetDate)}) ahora tiene ${free} lugar(es) libre(s).`,
-                  icon: GYM_CONFIG.logoUrl || 'nina-icon.svg',
+                  icon: GYM_CONFIG.logoUrl || 'nina-logo.png',
                 });
               }
               showToast(`🔔 ¡Se liberó lugar a las ${start}! (${curr}/${cap})`, {
@@ -1026,6 +1026,24 @@ function renderAdminSlotModal(hour) {
   });
 }
 
+function openUserInfoModal() {
+  if (!state.user) return;
+  const isAdmin = state.user.role === 'admin';
+  $('profile-modal-name').textContent = state.user.name || 'Socio';
+  $('profile-modal-phone').textContent = state.user.phone ? `Tel: ${state.user.phone}` : '';
+  $('profile-modal-biz').textContent = `Comercio: ${GYM_CONFIG.businessId}`;
+  const roleBadge = $('profile-modal-role');
+  roleBadge.textContent = isAdmin ? (GYM_CONFIG.adminRoleLabel || 'ADMIN') : 'Socio';
+  roleBadge.className = `status-badge ${isAdmin ? 'badge-booked' : 'badge-open'}`;
+  $('profile-admin-hint').classList.toggle('hidden', isAdmin);
+  $('profile-modal-path').textContent = `businesses/${GYM_CONFIG.businessId}/users/${state.user.uid}`;
+  $('user-info-modal').classList.remove('hidden');
+}
+
+function closeUserInfoModal() {
+  $('user-info-modal').classList.add('hidden');
+}
+
 // ============================================================================
 // PWA Install & Bootstrap
 // ============================================================================
@@ -1059,6 +1077,26 @@ function bindEvents() {
   $('btn-demo-admin').onclick = () => state.service.demoQuickLogin('admin');
 
   $('btn-logout').onclick = async () => {
+    await state.service.logout();
+    showToast('Sesión cerrada.');
+  };
+
+  $('btn-user-info').onclick = openUserInfoModal;
+  $('profile-modal-close').onclick = closeUserInfoModal;
+  $('user-info-modal').onclick = (ev) => {
+    if (ev.target === $('user-info-modal')) closeUserInfoModal();
+  };
+  $('btn-copy-user-path').onclick = async () => {
+    const path = $('profile-modal-path').textContent;
+    try {
+      await navigator.clipboard.writeText(path);
+      showToast('Ruta copiada al portapapeles.', { type: 'success' });
+    } catch {
+      showToast('No se pudo copiar automáticamente.', { type: 'error' });
+    }
+  };
+  $('btn-profile-logout').onclick = async () => {
+    closeUserInfoModal();
     await state.service.logout();
     showToast('Sesión cerrada.');
   };

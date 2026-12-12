@@ -19,7 +19,7 @@ export const BUSINESS_PRESETS = {
     activityLabel: 'Turno de entrenamiento',
     adminRoleLabel: 'ADMIN',
     adminTabLabel: 'Panel',
-    logoUrl: 'nina-icon.svg',
+    logoUrl: 'nina-logo.png',
     defaultCapacity: 15,
     maxDaysAhead: 14,
     // 0 = Domingo, 1 = Lunes, ..., 6 = Sábado
