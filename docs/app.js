@@ -22,6 +22,7 @@ const state = {
   daySlots: {}, // { [hour]: slotObj }
   prevDayCounts: null,
   justFreedHours: {},
+  myRecentCancels: {},
   watchedSlots: new Set(),
   myBookings: [],
   allUsers: {},
@@ -278,7 +279,8 @@ function subscribeSelectedDate() {
           const isMeBooked = Boolean(slot?.attendees?.[state.user?.uid]);
           const slotId = makeSlotId(targetDate, h);
 
-          if (curr < prev && !isMeBooked) {
+          const cancelledByMe = (state.myRecentCancels[slotId] || 0) > Date.now();
+          if (curr < prev && !isMeBooked && !cancelledByMe) {
             state.justFreedHours[h] = Date.now() + 12000;
             const cap = slot?.capacity || GYM_CONFIG.defaultCapacity;
             const free = Math.max(0, cap - curr);
@@ -683,6 +685,7 @@ function askCancelConfirmation(date, hour) {
   $('confirm-text').textContent = `${formatLongDate(date)}. Apenas confirmes, tu lugar quedará libre en el momento para que otra persona pueda entrenar.`;
   state.pendingConfirmAction = async () => {
     const slotId = makeSlotId(date, hour);
+    state.myRecentCancels[slotId] = Date.now() + 5000;
     state.busySlots.add(slotId);
     renderSlots();
     try {

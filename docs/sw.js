@@ -1,9 +1,9 @@
-const CACHE_NAME = 'nina-app-v3';
+const CACHE_NAME = 'nina-app-v4';
 const SHELL_ASSETS = [
   './',
   './index.html',
-  './styles.css',
-  './app.js',
+  './styles.css?v=4',
+  './app.js?v=4',
   './data-service.js',
   './firebase-config.js',
   './manifest.webmanifest',
@@ -34,7 +34,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(
-    fetch(request)
+    fetch(request, { cache: 'no-cache' })
       .then((response) => {
         if (response && response.status === 200) {
           const copy = response.clone();
