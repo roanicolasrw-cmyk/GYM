@@ -191,6 +191,15 @@ function applyBranding() {
 // Autenticación
 // ============================================================================
 
+function activateAdminLoginPrompt() {
+  setAuthMode('login');
+  $('input-phone').value = 'admin';
+  $('input-pin').value = '';
+  $('auth-submit-btn').textContent = 'Ingresar al Panel Admin';
+  $('auth-error').classList.add('hidden');
+  setTimeout(() => $('input-pin').focus(), 40);
+}
+
 function setAuthMode(mode) {
   state.authMode = mode;
   const isRegister = mode === 'register';
@@ -1043,7 +1052,6 @@ function openUserInfoModal() {
   roleBadge.textContent = isAdmin ? (GYM_CONFIG.adminRoleLabel || 'ADMIN') : 'Socio';
   roleBadge.className = `status-badge ${isAdmin ? 'badge-booked' : 'badge-open'}`;
   $('profile-admin-hint').classList.toggle('hidden', isAdmin);
-  $('profile-modal-path').textContent = `businesses/${GYM_CONFIG.businessId}/users/${state.user.uid}`;
   $('user-info-modal').classList.remove('hidden');
 }
 
@@ -1093,14 +1101,17 @@ function bindEvents() {
   $('user-info-modal').onclick = (ev) => {
     if (ev.target === $('user-info-modal')) closeUserInfoModal();
   };
-  $('btn-copy-user-path').onclick = async () => {
-    const path = $('profile-modal-path').textContent;
-    try {
-      await navigator.clipboard.writeText(path);
-      showToast('Ruta copiada al portapapeles.', { type: 'success' });
-    } catch {
-      showToast('No se pudo copiar automáticamente.', { type: 'error' });
-    }
+  $('link-admin-access').onclick = (ev) => {
+    ev.preventDefault();
+    activateAdminLoginPrompt();
+    showToast('Modo Acceso Admin: ingresá tu PIN de 4 números.');
+  };
+
+  $('btn-switch-to-admin').onclick = async () => {
+    closeUserInfoModal();
+    await state.service.logout();
+    activateAdminLoginPrompt();
+    showToast('Ingresá el PIN de administrador.');
   };
   $('btn-profile-logout').onclick = async () => {
     closeUserInfoModal();
@@ -1166,7 +1177,15 @@ async function bootstrap() {
   $('live-status-text').textContent = isDemo ? 'Modo Demo' : 'En vivo';
   $('demo-banner').classList.toggle('hidden', !isDemo);
 
-  state.service.onAuthChange(handleUserAuthenticated);
+  state.service.onAuthChange((user) => {
+    handleUserAuthenticated(user);
+    if (!user) {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('admin') === '1' || window.location.hash === '#admin') {
+        activateAdminLoginPrompt();
+      }
+    }
+  });
 }
 
 bootstrap();

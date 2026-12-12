@@ -1,9 +1,9 @@
-const CACHE_NAME = 'nina-app-v5';
+const CACHE_NAME = 'nina-app-v6';
 const SHELL_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=5',
-  './app.js?v=5',
+  './styles.css?v=6',
+  './app.js?v=6',
   './data-service.js',
   './firebase-config.js',
   './manifest.webmanifest',

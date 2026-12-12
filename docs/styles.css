@@ -299,6 +299,37 @@ button:disabled {
   background: rgba(255, 255, 255, 0.12);
 }
 
+.admin-access-row {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  text-align: center;
+}
+
+.admin-access-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--cyan);
+  background: var(--cyan-dim);
+  border: 1px solid rgba(0, 229, 255, 0.3);
+  text-decoration: none;
+  transition: filter 0.16s ease, transform 0.12s ease;
+}
+
+.admin-access-link:hover {
+  filter: brightness(1.15);
+}
+
+.admin-access-link:active {
+  transform: scale(0.97);
+}
+
 .demo-box {
   margin-top: 20px;
   padding-top: 16px;

@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=5">
+  <link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
 
@@ -68,6 +68,16 @@
           Ingresar a reservar
         </button>
       </form>
+
+      <div class="admin-access-row">
+        <a id="link-admin-access" class="admin-access-link" href="?admin=1">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
+          <span>Acceso Admin</span>
+        </a>
+      </div>
 
       <!-- Acceso rápido solo visible en modo demo sin Firebase -->
       <div id="demo-auth-box" class="demo-box hidden">
@@ -325,16 +335,15 @@
       </div>
       <div id="profile-admin-hint" class="stepper-row" style="flex-direction: column; align-items: stretch; gap: 8px;">
         <div>
-          <strong>¿Sos el dueño / administrador?</strong>
-          <div class="attendee-meta">En Firestore cambiá <code>role</code> a <code>"admin"</code> en esta ruta:</div>
+          <strong>¿Sos el administrador del gimnasio?</strong>
+          <div class="attendee-meta">Ingresá con tu usuario <code>admin</code> y PIN para gestionar turnos e inscriptos.</div>
         </div>
-        <code id="profile-modal-path" style="font-size: 0.74rem; word-break: break-all; color: var(--cyan); background: var(--bg); padding: 8px 10px; border-radius: 8px;"></code>
-        <button id="btn-copy-user-path" class="btn-ghost" type="button">Copiar ruta de Firestore</button>
+        <button id="btn-switch-to-admin" class="btn-ghost" type="button">🔐 Ir a Acceso Admin</button>
       </div>
       <button id="btn-profile-logout" class="btn-danger-outline" type="button">Cerrar sesión</button>
     </div>
   </div>
 
-  <script type="module" src="app.js?v=5"></script></script>
+  <script type="module" src="app.js?v=6"></script></script>
 </body>
 </html>
