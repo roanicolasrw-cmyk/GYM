@@ -328,6 +328,7 @@ function subscribeSelectedDate() {
 }
 
 function handleUserAuthenticated(user) {
+  const prevUid = state.user?.uid || null;
   state.user = user;
   clearUserSubscriptions();
 
@@ -349,6 +350,9 @@ function handleUserAuthenticated(user) {
 
   if (!isAdmin && state.activeTab === 'admin') {
     switchTab('slots');
+  } else if (isAdmin && prevUid !== user.uid) {
+    // Al iniciar sesión como admin, ir directo al Panel de gestión
+    switchTab('admin');
   }
 
   unsubMyBookings = state.service.subscribeMyBookings(user.uid, (list) => {

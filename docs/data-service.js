@@ -49,11 +49,13 @@ export function validatePin(pin) {
   return /^\d{4}$/.test(String(pin || '').trim());
 }
 
-export function phoneToEmail(phone) {
-  // Incluye businessId para que un mismo teléfono pueda registrarse en distintos
-  // comercios dentro de Nina App sin colisiones en Firebase Auth.
+export function phoneToEmail(phoneOrUser) {
+  const raw = String(phoneOrUser || '').trim().toLowerCase();
   const tenant = String(GYM_CONFIG.businessId || 'default').replace(/[^a-z0-9-]/gi, '').toLowerCase();
-  return `u${normalizePhone(phone)}.${tenant}@${AUTH_SYNTHETIC_DOMAIN}`;
+  if (raw === 'admin') {
+    return `admin.${tenant}@${AUTH_SYNTHETIC_DOMAIN}`;
+  }
+  return `u${normalizePhone(raw)}.${tenant}@${AUTH_SYNTHETIC_DOMAIN}`;
 }
 
 export function pinToPassword(pin) {
@@ -220,14 +222,18 @@ async function createFirebaseService() {
     },
 
     async login({ phone, pin }) {
-      const cleanPhone = normalizePhone(phone);
-      if (cleanPhone.length < 8) throw new Error('Ingresá tu teléfono.');
+      const raw = String(phone || '').trim().toLowerCase();
+      const isAdminUsername = raw === 'admin';
+      const cleanPhone = normalizePhone(raw);
+      if (!isAdminUsername && cleanPhone.length < 8) {
+        throw new Error('Ingresá tu teléfono o el usuario admin.');
+      }
       if (!validatePin(pin)) throw new Error('El PIN debe tener 4 números.');
 
       try {
         await authMod.signInWithEmailAndPassword(
           auth,
-          phoneToEmail(cleanPhone),
+          phoneToEmail(isAdminUsername ? 'admin' : cleanPhone),
           pinToPassword(pin)
         );
       } catch (err) {
@@ -656,16 +662,22 @@ export function createDemoService() {
     },
 
     async login({ phone, pin }) {
-      const cleanPhone = normalizePhone(phone);
-      if (cleanPhone.length < 8) throw new Error('Ingresá tu teléfono.');
+      const raw = String(phone || '').trim().toLowerCase();
+      const isAdminUsername = raw === 'admin';
+      const cleanPhone = normalizePhone(raw);
+      if (!isAdminUsername && cleanPhone.length < 8) {
+        throw new Error('Ingresá tu teléfono o el usuario admin.');
+      }
       if (!validatePin(pin)) throw new Error('El PIN debe tener 4 números.');
 
       const state = loadState();
       const user = Object.values(state.users).find(
-        (u) => u.phone === cleanPhone && u.pin === String(pin).trim()
+        (u) =>
+          ((isAdminUsername && u.role === 'admin') || u.phone === cleanPhone) &&
+          u.pin === String(pin).trim()
       );
       if (!user) {
-        throw new Error('Teléfono o PIN incorrectos.');
+        throw new Error('Usuario/teléfono o PIN incorrectos.');
       }
       localStorage.setItem(SESSION_KEY, user.uid);
       notifyAuthListeners();

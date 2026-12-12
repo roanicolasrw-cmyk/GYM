@@ -28,7 +28,8 @@ service cloud.firestore {
     //
     // Access & Tenancy Assumptions:
     //   - Complete tenant isolation: membership and admin roles are scoped strictly to businesses/{businessId}/users/{uid}.
-    //   - Admin roles are provisioned out-of-band (Firebase Console / Admin SDK) or by an existing admin of the same businessId.
+    //   - Admin roles are provisioned out-of-band (Firebase Console / Admin SDK), by an existing admin of the same businessId,
+    //     or self-bootstrapped strictly by the reserved tenant admin account (admin.<businessId>@nina.app).
     //   - All other paths (including businesses/{businessId} root docs and legacy top-level collections) are denied by default.
     //
     // ===============================================================
@@ -64,6 +65,14 @@ service cloud.firestore {
       return isAuthenticated() &&
              isValidBusinessId(businessId) &&
              exists(tenantUserPath(businessId, request.auth.uid));
+    }
+
+    // Check if the authenticated user is the reserved admin email for the specified business tenant
+    function isReservedAdminEmail(businessId) {
+      return isAuthenticated() &&
+             isValidBusinessId(businessId) &&
+             'email' in request.auth.token &&
+             request.auth.token.email == ('admin.' + businessId + '@nina.app');
     }
 
     // Check if the authenticated user is an admin of the specified business tenant
@@ -236,11 +245,16 @@ service cloud.firestore {
         allow read: if isValidBusinessId(businessId) &&
                        (isOwner(uid) || isBusinessAdmin(businessId));
 
-        // Self-registration only, strictly locked to 'member' role (prevents privilege escalation)
+        // Self-registration locked to 'member' role, except the reserved per-business admin account
+        // (admin.<businessId>@nina.app) which may bootstrap its own 'admin' profile
         allow create: if isValidBusinessId(businessId) &&
                          isOwner(uid) &&
                          isValidUser(request.resource.data) &&
-                         request.resource.data.role == 'member';
+                         (
+                           request.resource.data.role == 'member' ||
+                           (isReservedAdminEmail(businessId) &&
+                            request.resource.data.role == 'admin')
+                         );
 
         // Tenant admins can update users in their tenant; members can update own name/phone only
         allow update: if isValidBusinessId(businessId) &&
